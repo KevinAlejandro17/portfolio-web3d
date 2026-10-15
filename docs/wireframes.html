@@ -1,33 +1,168 @@
 <!doctype html>
-<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>W3D-28 · Wireframes y mapa espacial</title>
-<style>body{margin:40px auto;padding:0 24px;max-width:1100px;font:16px/1.6 system-ui;color:#172d30;background:#f3f0e8}svg{width:100%;height:auto;background:white;border:1px solid #b8c3bd;border-radius:12px;margin:12px 0 32px}text{font-family:system-ui;fill:#172d30}.box{fill:#f3f0e8;stroke:#667e78}.line{fill:none;stroke:#667e78;stroke-width:2}h1{font-size:38px;line-height:1.2}p{max-width:75ch}a{color:#176f65}</style>
-<h1>Un pequeño mundo.<br>Cuatro formas de conocer a Kevin.</h1><p>W3D-28 / Sprint 1 · Propuesta de composición de baja fidelidad. Las zonas reservan el contenido y los modelos de los próximos sprints.</p>
-<h2>01 / Bienvenida · escritorio y móvil</h2>
-<svg viewBox="0 0 1000 440" role="img" aria-label="Wireframes: escritorio con texto a la izquierda y maqueta a la derecha; móvil con texto, maqueta y botón en una columna">
-<rect x="25" y="25" width="650" height="385" rx="8" class="box"/><text x="50" y="65">KA / Kevin Abadia</text><text x="465" y="65">PORTAFOLIO / 01</text><path d="M50 85H650" class="line"/>
-<text x="50" y="145">DESARROLLADOR</text><text x="50" y="185" font-size="30">Ideas que toman</text><text x="50" y="222" font-size="30">otra dimensión.</text><text x="50" y="260">Una presentación breve y honesta.</text><rect x="50" y="290" width="220" height="50" fill="#b8d8cc"/><text x="65" y="321">Explorar portafolio →</text>
-<path d="M400 245L520 180L640 245L520 310Z" class="line"/><rect x="475" y="145" width="55" height="90" class="box"/><text x="422" y="365">Maqueta del mundo</text>
-<rect x="720" y="25" width="250" height="385" rx="8" class="box"/><text x="740" y="65">KA / Kevin Abadia</text><text x="740" y="115" font-size="23">Ideas que toman</text><text x="740" y="145" font-size="23">otra dimensión.</text><text x="740" y="182">Presentación breve.</text><path d="M760 260L840 215L930 260L840 305Z" class="line"/><rect x="740" y="340" width="210" height="45" fill="#b8d8cc"/><text x="750" y="368">Explorar portafolio →</text>
-</svg>
-<h2>02 / Exploración · interfaz</h2>
-<svg viewBox="0 0 1000 420" role="img" aria-label="Canvas con barra superior, cuatro etiquetas de zona, guía de controles y botón de reiniciar vista">
-<rect x="25" y="25" width="950" height="365" rx="8" class="box"/><text x="50" y="65">KA / Mundo de Kevin</text><text x="745" y="65">Volver al inicio</text><path d="M50 85H950" class="line"/>
-<path d="M330 215L500 115L690 215L500 335Z" class="line"/>
-<text x="325" y="160">01 Sobre mí</text><text x="560" y="160">02 Proyectos</text><text x="305" y="285">03 Habilidades</text><text x="565" y="285">04 Contacto</text>
-<text x="50" y="352">Arrastra para girar · Rueda para acercar · Flechas para orbitar</text><rect x="745" y="322" width="205" height="45" fill="#b8d8cc"/><text x="760" y="351">Restablecer vista</text>
-</svg>
-<h2>03 / Mapa espacial · vista superior</h2>
-<svg viewBox="0 0 1000 550" role="img" aria-label="Mapa: Sobre mí al noroeste, Proyectos al noreste, Habilidades al suroeste y Contacto al sureste. Entrada por el sur y circuito entre las cuatro zonas.">
-<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#667e78"/></marker></defs>
-<rect x="200" y="50" width="600" height="400" rx="45" class="box"/>
-<rect x="245" y="90" width="210" height="110" rx="12" fill="#b8d8cc"/><text x="265" y="130">01 / About · Sobre mí</text><text x="265" y="162">x = −3.3, z = −2.5</text>
-<rect x="545" y="90" width="210" height="110" rx="12" fill="#b8c7e2"/><text x="565" y="130">02 / Projects</text><text x="565" y="162">x = 3.1, z = −2.5</text>
-<rect x="245" y="280" width="210" height="110" rx="12" fill="#f0bea9"/><text x="265" y="320">03 / Skills</text><text x="265" y="352">x = −3.3, z = 2.7</text>
-<rect x="545" y="280" width="210" height="110" rx="12" fill="#e6d297"/><text x="565" y="320">04 / Contact</text><text x="565" y="352">x = 3.1, z = 2.7</text>
-<path d="M460 140H535M650 210V270M540 335H465" class="line" marker-end="url(#arrow)"/><text x="450" y="245">Plaza central</text>
-<path d="M500 495V400M495 400L365 215" class="line" marker-end="url(#arrow)"/><text x="520" y="500">Entrada / cámara inicial (12, 11, 15)</text><text x="820" y="65">N / −Z</text>
-</svg>
-<h2>Flujo propuesto</h2><p>Bienvenida → Explorar portafolio → vista general → Sobre mí → Proyectos → Habilidades → Contacto. En Sprint 1 las etiquetas sirven de orientación y la cámara permite inspeccionar toda la composición; las fichas y enlaces se incorporan después. “Volver al inicio” regresa a la bienvenida sin recargar.</p>
-<h2>Acceso y cámara</h2><p>Ratón: arrastrar para orbitar y rueda para acercar. Táctil: un dedo para orbitar y dos para zoom. Teclado: flechas para orbitar, +/− para zoom y Home para restaurar. La órbita apunta a la plaza, no permite desplazar el centro y mantiene la cámara por encima del suelo. En móvil se apilan los controles sin tapar el centro.</p>
-<h2>Verificación</h2><p>Las cuatro zonas tienen ubicación, orden y acceso propuesto. La ruta se puede seguir desde la bienvenida hasta Contacto. No se requiere ningún servicio externo para revisar este documento.</p>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>W3D-28 · Wireframes y mapa espacial</title>
+  <style>
+    body {
+      margin: 40px auto;
+      padding: 0 24px;
+      max-width: 1100px;
+      font: 16px/1.6 system-ui;
+      color: #172d30;
+      background: #f3f0e8;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      background: white;
+      border: 1px solid #b8c3bd;
+      border-radius: 12px;
+      margin: 12px 0 32px;
+    }
+    text {
+      font-family: system-ui;
+      fill: #172d30;
+    }
+    .box {
+      fill: #f3f0e8;
+      stroke: #667e78;
+    }
+    .line {
+      fill: none;
+      stroke: #667e78;
+      stroke-width: 2;
+    }
+    h1 {
+      font-size: 38px;
+      line-height: 1.2;
+    }
+    p {
+      max-width: 75ch;
+    }
+    a {
+      color: #176f65;
+    }
+  </style>
+  <h1>Un pequeño mundo.<br />Cuatro formas de conocer a Kevin.</h1>
+  <p>
+    W3D-28 / Sprint 1 · Propuesta de composición de baja fidelidad. Las zonas
+    reservan el contenido y los modelos de los próximos sprints.
+  </p>
+  <h2>01 / Bienvenida · escritorio y móvil</h2>
+  <svg
+    viewBox="0 0 1000 440"
+    role="img"
+    aria-label="Wireframes: escritorio con texto a la izquierda y maqueta a la derecha; móvil con texto, maqueta y botón en una columna"
+  >
+    <rect x="25" y="25" width="650" height="385" rx="8" class="box" />
+    <text x="50" y="65">KA / Kevin Abadia</text>
+    <text x="465" y="65">PORTAFOLIO / 01</text>
+    <path d="M50 85H650" class="line" />
+    <text x="50" y="145">DESARROLLADOR</text>
+    <text x="50" y="185" font-size="30">Ideas que toman</text>
+    <text x="50" y="222" font-size="30">otra dimensión.</text>
+    <text x="50" y="260">Una presentación breve y honesta.</text>
+    <rect x="50" y="290" width="220" height="50" fill="#b8d8cc" />
+    <text x="65" y="321">Explorar portafolio →</text>
+    <path d="M400 245L520 180L640 245L520 310Z" class="line" />
+    <rect x="475" y="145" width="55" height="90" class="box" />
+    <text x="422" y="365">Maqueta del mundo</text>
+    <rect x="720" y="25" width="250" height="385" rx="8" class="box" />
+    <text x="740" y="65">KA / Kevin Abadia</text>
+    <text x="740" y="115" font-size="23">Ideas que toman</text>
+    <text x="740" y="145" font-size="23">otra dimensión.</text>
+    <text x="740" y="182">Presentación breve.</text>
+    <path d="M760 260L840 215L930 260L840 305Z" class="line" />
+    <rect x="740" y="340" width="210" height="45" fill="#b8d8cc" />
+    <text x="750" y="368">Explorar portafolio →</text>
+  </svg>
+  <h2>02 / Exploración · interfaz</h2>
+  <svg
+    viewBox="0 0 1000 420"
+    role="img"
+    aria-label="Canvas con barra superior, cuatro etiquetas de zona, guía de controles y botón de reiniciar vista"
+  >
+    <rect x="25" y="25" width="950" height="365" rx="8" class="box" />
+    <text x="50" y="65">KA / Mundo de Kevin</text>
+    <text x="745" y="65">Volver al inicio</text>
+    <path d="M50 85H950" class="line" />
+    <path d="M330 215L500 115L690 215L500 335Z" class="line" />
+    <text x="325" y="160">01 Sobre mí</text>
+    <text x="560" y="160">02 Proyectos</text>
+    <text x="305" y="285">03 Habilidades</text>
+    <text x="565" y="285">04 Contacto</text>
+    <text x="50" y="352">
+      Arrastra para girar · Rueda para acercar · Flechas para orbitar
+    </text>
+    <rect x="745" y="322" width="205" height="45" fill="#b8d8cc" />
+    <text x="760" y="351">Restablecer vista</text>
+  </svg>
+  <h2>03 / Mapa espacial · vista superior</h2>
+  <svg
+    viewBox="0 0 1000 550"
+    role="img"
+    aria-label="Mapa: Sobre mí al noroeste, Proyectos al noreste, Habilidades al suroeste y Contacto al sureste. Entrada por el sur y circuito entre las cuatro zonas."
+  >
+    <defs>
+      <marker
+        id="arrow"
+        markerWidth="8"
+        markerHeight="8"
+        refX="7"
+        refY="4"
+        orient="auto"
+      >
+        <path d="M0 0L8 4L0 8Z" fill="#667e78" />
+      </marker>
+    </defs>
+    <rect x="200" y="50" width="600" height="400" rx="45" class="box" />
+    <rect x="245" y="90" width="210" height="110" rx="12" fill="#b8d8cc" />
+    <text x="265" y="130">01 / About · Sobre mí</text>
+    <text x="265" y="162">x = −3.3, z = −2.5</text>
+    <rect x="545" y="90" width="210" height="110" rx="12" fill="#b8c7e2" />
+    <text x="565" y="130">02 / Projects</text>
+    <text x="565" y="162">x = 3.1, z = −2.5</text>
+    <rect x="245" y="280" width="210" height="110" rx="12" fill="#f0bea9" />
+    <text x="265" y="320">03 / Skills</text>
+    <text x="265" y="352">x = −3.3, z = 2.7</text>
+    <rect x="545" y="280" width="210" height="110" rx="12" fill="#e6d297" />
+    <text x="565" y="320">04 / Contact</text>
+    <text x="565" y="352">x = 3.1, z = 2.7</text>
+    <path
+      d="M460 140H535M650 210V270M540 335H465"
+      class="line"
+      marker-end="url(#arrow)"
+    />
+    <text x="450" y="245">Plaza central</text>
+    <path
+      d="M500 495V400M495 400L365 215"
+      class="line"
+      marker-end="url(#arrow)"
+    />
+    <text x="520" y="500">Entrada / cámara inicial (12, 11, 15)</text>
+    <text x="820" y="65">N / −Z</text>
+  </svg>
+  <h2>Flujo propuesto</h2>
+  <p>
+    Bienvenida → Explorar portafolio → vista general → Sobre mí → Proyectos →
+    Habilidades → Contacto. En Sprint 1 las etiquetas sirven de orientación y la
+    cámara permite inspeccionar toda la composición; las fichas y enlaces se
+    incorporan después. “Volver al inicio” regresa a la bienvenida sin recargar.
+  </p>
+  <h2>Acceso y cámara</h2>
+  <p>
+    Ratón: arrastrar para orbitar y rueda para acercar. Táctil: un dedo para
+    orbitar y dos para zoom. Teclado: flechas para orbitar, +/− para zoom y Home
+    para restaurar. La órbita apunta a la plaza, no permite desplazar el centro
+    y mantiene la cámara por encima del suelo. En móvil se apilan los controles
+    sin tapar el centro.
+  </p>
+  <h2>Verificación</h2>
+  <p>
+    Las cuatro zonas tienen ubicación, orden y acceso propuesto. La ruta se
+    puede seguir desde la bienvenida hasta Contacto. No se requiere ningún
+    servicio externo para revisar este documento.
+  </p>
 </html>
