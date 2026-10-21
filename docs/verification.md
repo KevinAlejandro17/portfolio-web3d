@@ -29,4 +29,4 @@ Resultado: build y tipos correctos; **6 de 6 pruebas de navegador y límites pas
 
 Cada tarea tiene su commit de implementación. Las pruebas del conjunto y los ajustes derivados están en el commit final de navegación. Los commits se publican en `feat/sprint-1-foundations` y se enlazan en Jira.
 
-La integración mediante PR en `main` o `develop` sigue pendiente: la revisión automática del entorno rechazó el push de la rama principal sin autorización específica. Por esa condición de la DoD, las tareas permanecen en **En revisión**; no se cierra el sprint.
+La definición de hecho exige integrar los cambios mediante un PR en `main` o `develop`. El enlace del PR y el estado de entrega se registran en las seis tareas de Jira. El cierre de las tareas no cierra automáticamente el sprint.
