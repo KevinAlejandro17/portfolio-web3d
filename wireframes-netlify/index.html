@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Kevin Abadia · Atlas de wireframes</title>
+    <link rel="stylesheet" href="wireframes.css" />
+    <script src="wireframes.js" defer></script>
+  </head>
+  <body data-app="viewer">
+    <a class="skip-link" href="#workspace">Saltar al wireframe</a>
+    <div class="atlas">
+      <aside class="atlas-sidebar">
+        <a class="atlas-brand" href="#bienvenida"><span class="brand-mark">ka</span><span>Kevin Abadia<br /><small>Atlas de wireframes</small></span></a>
+        <p class="sidebar-intro">Un pequeño mundo.<br />Cada vista, en su lugar.</p>
+        <nav id="view-index" aria-label="Vistas del wireframe"></nav>
+        <div class="sidebar-foot"><span class="status-dot"></span> Bocetos de baja fidelidad<br /><small>Contenido e interacciones propuestos</small></div>
+      </aside>
+      <main class="atlas-main" id="workspace" tabindex="-1">
+        <header class="atlas-heading">
+          <div><h1>El mundo, vista por vista.</h1><p>Explora las pantallas y prueba cómo se conectan.</p></div>
+          <span class="view-count">9 vistas</span>
+        </header>
+        <div class="review-toolbar">
+          <div class="current-view"><span id="view-number">01</span><h2 id="view-title">Bienvenida</h2></div>
+          <div class="size-switch" role="group" aria-label="Ancho de la vista previa">
+            <button type="button" data-size="desktop" aria-pressed="true">Escritorio</button>
+            <button type="button" data-size="mobile" aria-pressed="false">Móvil</button>
+          </div>
+        </div>
+        <div class="stage" id="stage" data-size="desktop">
+          <div class="preview-frame">
+            <div class="frame-caption"><span>Vista previa interactiva</span><span id="frame-size">Ancho adaptable</span></div>
+            <iframe id="preview" src="wireframes-preview.html#bienvenida" title="Wireframe de bienvenida"></iframe>
+          </div>
+        </div>
+        <div class="view-pagination"><button type="button" id="previous-view">Vista anterior</button><span id="position" aria-live="polite">1 de 9</span><button type="button" id="next-view">Siguiente vista</button></div>
+        <section class="review-notes" aria-labelledby="notes-title"><h2 id="notes-title">Qué revisar</h2><p id="view-description"></p><ul id="view-notes"></ul></section>
+        <nav class="journey" aria-label="Recorrido principal"><span>Prueba el recorrido</span><a href="#bienvenida">Inicio</a><span aria-hidden="true">→</span><a href="#exploracion">Mundo</a><span aria-hidden="true">→</span><a href="#galeria">Proyectos</a><span aria-hidden="true">→</span><a href="#detalle">Detalle</a><span aria-hidden="true">→</span><a href="#contacto">Contacto</a></nav>
+        <footer class="atlas-footer">Propuesta de interfaz. Los datos de ejemplo, el envío de mensajes y los enlaces pendientes están identificados. La escena se representa con un esquema; este documento no ejecuta el mundo 3D.</footer>
+      </main>
+    </div>
+  </body>
+</html>
