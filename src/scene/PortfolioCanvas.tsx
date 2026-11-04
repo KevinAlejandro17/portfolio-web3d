@@ -4,6 +4,7 @@ import { SceneUnavailable } from "../ui/SceneBoundary";
 import SceneCamera from "./SceneCamera";
 import SceneEnvironment from "./SceneEnvironment";
 import Ground from "./Ground";
+import PhysicsWorld from "./PhysicsWorld";
 import SceneAssets, { clearFailedModels, preloadModels } from "./SceneAssets";
 import {
   ASSETS,
@@ -81,6 +82,7 @@ export default function PortfolioCanvas({
         <SceneCamera />
         <SceneEnvironment />
         <Ground />
+        <PhysicsWorld />
         <SceneAssets key={assetVersion} report={report} />
         <CameraControls resetVersion={resetVersion} />
         <ZoneLabelProjection labels={labels} />
