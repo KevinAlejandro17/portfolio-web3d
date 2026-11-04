@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { useCallback, useRef, useState } from "react";
+import { Canvas } from "@react-three/fiber";
 import { SceneUnavailable } from "../ui/SceneBoundary";
 import SceneCamera from "./SceneCamera";
 import SceneEnvironment from "./SceneEnvironment";
@@ -20,19 +20,6 @@ function hasWebGL2() {
   }
 }
 
-function ContextLifecycle({ onLost }: { onLost: () => void }) {
-  const gl = useThree((state) => state.gl);
-  useEffect(() => {
-    const lost = (event: Event) => {
-      event.preventDefault();
-      onLost();
-    };
-    gl.domElement.addEventListener("webglcontextlost", lost);
-    return () => gl.domElement.removeEventListener("webglcontextlost", lost);
-  }, [gl, onLost]);
-  return null;
-}
-
 /** Canvas owns the renderer; scene modules only own their respective objects. */
 export default function PortfolioCanvas({
   resetVersion,
@@ -42,6 +29,16 @@ export default function PortfolioCanvas({
   const labels = useRef<(HTMLAnchorElement | null)[]>([]);
   const [supported] = useState(hasWebGL2);
   const [lost, setLost] = useState(false);
+  // Capture non-bubbling loss events before the scene's passive effects run.
+  const observeContext = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      setLost(true);
+    };
+    node.addEventListener("webglcontextlost", onLost, true);
+    return () => node.removeEventListener("webglcontextlost", onLost, true);
+  }, []);
   if (!supported || lost)
     return (
       <SceneUnavailable
@@ -53,9 +50,8 @@ export default function PortfolioCanvas({
       />
     );
   return (
-    <div className="canvas-container" aria-label="Mundo 3D del portafolio">
+    <div className="canvas-container" ref={observeContext} aria-label="Mundo 3D del portafolio">
       <Canvas shadows dpr={[1, 1.5]} gl={{ antialias: true, alpha: false }}>
-        <ContextLifecycle onLost={() => setLost(true)} />
         <SceneCamera />
         <SceneEnvironment />
         <Ground />

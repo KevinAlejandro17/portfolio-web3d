@@ -23,4 +23,6 @@ Los destinos de contenido son utilizables con información comprobable de este r
 
 Las capturas se guardan en `work/` y se revisan en escritorio y móvil. La comprobación móvil usa viewports de Chromium, no dispositivos físicos. Sigue existiendo el aviso de tamaño del módulo 3D (aproximadamente 916 kB sin comprimir); la optimización avanzada pertenece al Sprint 4.
 
+Una repetición detectó una pérdida de contexto durante el arranque antes de registrar el listener de la escena. La captura del evento se registra ahora desde el contenedor HTML antes de los efectos de la escena, con limpieza al desmontar. Se mantiene la prueba que dispara la pérdida justo después de montar los elementos del mundo para cubrir ese intervalo.
+
 El estado Finalizado requiere integración del PR en main o develop. La documentación histórica y la especificación del atlas se conservan; este registro describe la adaptación implementada y sus límites.
