@@ -52,7 +52,7 @@ export default function ContentViews({
       <h1 tabIndex={-1}>
         {view === "detalle" ? (project ? projectTitle(project) : "Proyecto no encontrado") : titles[view]}
       </h1>
-      {view === "sobre-mi" && <Profile />}
+      {view === "sobre-mi" && <><section aria-label="Perfil de Kevin Abadia"><Profile /></section><section aria-label="Habilidades del portafolio"><h2>Habilidades en este proyecto</h2><p>Estas tecnologías están verificadas en el repositorio; no representan niveles de dominio ni experiencia laboral acreditada.</p><Skills /></section></>}
       {view === "mapa" && <SpatialMap />}
       {view === "galeria" && <ProjectGallery />}
       {view === "contacto" && <Contact />}
