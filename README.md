@@ -26,6 +26,8 @@ El Sprint 1 prepara la bienvenida, el blockout y la exploración con cámara. Lo
 
 ## Recorrido
 
+La adaptación v2 añade navegación directa a Proyectos, Sobre mí, Contacto, Mapa y Vista en lista. Cada destino tiene una ruta hash enlazable y la lista funciona sin WebGL. Ver `docs/sprint-1-v2-implementation.md` para el alcance implementado y sus pruebas.
+
 La bienvenida presenta el portafolio. “Explorar portafolio” carga el mundo sin recargar el documento; “Volver al inicio” permite salir en cualquier momento.
 
 - Ratón: arrastrar para orbitar; rueda para zoom.

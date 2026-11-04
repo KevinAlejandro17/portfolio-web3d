@@ -1,5 +1,7 @@
 # Arquitectura · Sprint 1
 
+La navegación HTML y su independencia gráfica se describen en [sprint-1-v2-implementation.md](sprint-1-v2-implementation.md). El apartado de adaptación prevista conserva el contexto de planificación anterior.
+
 La interfaz HTML y el mundo 3D tienen ciclos de vida separados. La bienvenida carga primero y la escena se importa al explorar. No se descargan modelos, texturas ni fuentes externas.
 
 ## Módulos previstos

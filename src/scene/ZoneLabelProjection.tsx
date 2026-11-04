@@ -7,7 +7,7 @@ import { ZONES } from "./world";
 export default function ZoneLabelProjection({
   labels,
 }: {
-  labels: RefObject<(HTMLSpanElement | null)[]>;
+  labels: RefObject<(HTMLAnchorElement | null)[]>;
 }) {
   const point = new Vector3();
   useFrame(({ camera, size }) => {

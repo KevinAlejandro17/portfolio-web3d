@@ -2,11 +2,15 @@ import { useEffect, useRef } from "react";
 import WorldIllustration from "./WorldIllustration";
 import Icon from "./Icon";
 import { ZONES } from "../scene/world";
+import SiteNavigation from "./SiteNavigation";
+import { ZONE_DESTINATIONS } from "./routes";
 
 export default function Welcome({ onExplore }: { onExplore: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    heading.current?.focus();
+    document.title = "Kevin Abadia · Portafolio 3D";
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }, []);
   return (
     <main className="welcome">
@@ -22,9 +26,7 @@ export default function Welcome({ onExplore }: { onExplore: () => void }) {
             ABADIA
           </span>
         </a>
-        <span className="header-note">
-          PORTAFOLIO PERSONAL <span className="status-dot" />
-        </span>
+        <SiteNavigation current="bienvenida" />
       </header>
       <section className="hero" aria-labelledby="welcome-title">
         <div className="hero-copy">
@@ -44,6 +46,9 @@ export default function Welcome({ onExplore }: { onExplore: () => void }) {
           <button className="explore-button" onClick={onExplore}>
             Explorar portafolio <Icon />
           </button>
+          <a className="secondary-entry" href="#galeria">
+            Ir a proyectos
+          </a>
           <p className="entry-note">A tu ritmo. Desde cualquier ángulo.</p>
         </div>
         <figure className="hero-art">
@@ -66,12 +71,14 @@ export default function Welcome({ onExplore }: { onExplore: () => void }) {
         <ol>
           {ZONES.map((zone) => (
             <li key={zone.id}>
-              <span className="zone-number">{zone.number}</span>
-              <span>{zone.label}</span>
-              <span
-                className="zone-marker"
-                style={{ background: zone.color }}
-              />
+              <a href={ZONE_DESTINATIONS[zone.id]}>
+                <span className="zone-number">{zone.number}</span>
+                <span>{zone.label}</span>
+                <span
+                  className="zone-marker"
+                  style={{ background: zone.color }}
+                />
+              </a>
             </li>
           ))}
         </ol>

@@ -2,13 +2,18 @@ import { lazy, Suspense, useState } from "react";
 import Welcome from "./ui/Welcome";
 import SceneOverlay from "./ui/SceneOverlay";
 import SceneBoundary from "./ui/SceneBoundary";
+import ContentViews from "./ui/ContentViews";
+import { navigate, useRoute } from "./ui/routes";
 
 const PortfolioCanvas = lazy(() => import("./scene/PortfolioCanvas"));
 
 export default function App() {
-  const [exploring, setExploring] = useState(false);
+  const { view, section } = useRoute();
   const [resetVersion, setResetVersion] = useState(0);
-  if (!exploring) return <Welcome onExplore={() => setExploring(true)} />;
+  if (view === "bienvenida")
+    return <Welcome onExplore={() => navigate("#exploracion")} />;
+  if (view !== "exploracion")
+    return <ContentViews view={view} section={section} />;
   return (
     <main className="experience">
       <SceneBoundary>
@@ -23,7 +28,7 @@ export default function App() {
         </Suspense>
       </SceneBoundary>
       <SceneOverlay
-        onBack={() => setExploring(false)}
+        onBack={() => navigate("#bienvenida")}
         onReset={() => setResetVersion((value) => value + 1)}
       />
     </main>

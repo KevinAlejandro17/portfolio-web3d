@@ -8,6 +8,7 @@ import Blockout from "./Blockout";
 import CameraControls from "./CameraControls";
 import ZoneLabelProjection from "./ZoneLabelProjection";
 import { ZONES } from "./world";
+import { ZONE_DESTINATIONS } from "../ui/routes";
 
 function hasWebGL2() {
   try {
@@ -38,7 +39,7 @@ export default function PortfolioCanvas({
 }: {
   resetVersion: number;
 }) {
-  const labels = useRef<(HTMLSpanElement | null)[]>([]);
+  const labels = useRef<(HTMLAnchorElement | null)[]>([]);
   const [supported] = useState(hasWebGL2);
   const [lost, setLost] = useState(false);
   if (!supported || lost)
@@ -64,8 +65,9 @@ export default function PortfolioCanvas({
       </Canvas>
       <div className="world-labels" aria-label="Zonas del mundo">
         {ZONES.map((zone, index) => (
-          <span
+          <a
             className="world-label"
+            href={ZONE_DESTINATIONS[zone.id]}
             data-zone={zone.id}
             key={zone.id}
             ref={(element) => {
@@ -74,7 +76,7 @@ export default function PortfolioCanvas({
           >
             <span>{zone.number}</span>
             {zone.label}
-          </span>
+          </a>
         ))}
       </div>
     </div>

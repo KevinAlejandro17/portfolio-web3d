@@ -625,6 +625,66 @@ figcaption {
   top: 0;
   visibility: hidden;
 }
+.site-nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.scene-header .site-nav, .scene-legend { pointer-events: auto; }
+.camera-help { pointer-events: auto; background: #f8f6edf5; border: 1px solid #c6d0bd; max-width: 480px; }
+.camera-help summary { cursor: pointer; min-height: 44px; padding: 14px 18px; font-size: 12px; }
+.camera-help summary:focus-visible { outline: 3px solid #b55e3d; outline-offset: 3px; }
+.scene-toolbar .camera-help p { border: 0; background: transparent; padding-top: 0; }
+@media (max-width: 750px) {
+  .camera-help { max-width: 100%; }
+  .scene-toolbar { align-items: flex-end; }
+  .scene-toolbar .camera-help { flex: 1; }
+}
+.scene-legend a { display: flex; width: fit-content; align-items: center; gap: 8px; min-height: 32px; font-size: 11px; text-underline-offset: 4px; }
+.scene-legend li a { text-decoration: none; }
+.scene-legend li a > span { width: 6px; height: 6px; }
+.world-labels > .world-label { pointer-events: auto; text-decoration: none; min-height: 32px; }
+.world-label:hover, .world-label:focus-visible { background: #dbe8de; }
+.scene-message .quiet-button { display: inline-flex; margin-top: 10px; }
+.spatial-map { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 780px; padding: 24px; margin: 24px 0; border: 1px solid #b8c4b5; background: #e6eadd; border-radius: 24px; }
+.spatial-map a { min-height: 100px; padding: 20px; border: 2px solid; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; gap: 8px; text-decoration: none; background: #f8f6ed; }
+.map-plaza { grid-column: 1 / -1; grid-row: 2; text-align: center; }
+.map-entry { grid-column: 1 / -1; text-align: center; }
+.spatial-data { padding: 20px 0; }
+.spatial-data summary { cursor: pointer; min-height: 44px; }
+.spatial-data dt { font-weight: bold; }
+@media (max-width: 750px) {
+  .scene-header { flex-wrap: wrap; gap: 8px; padding: 16px 20px; }
+  .scene-header .site-nav { order: 3; width: 100%; gap: 4px 16px; }
+  .scene-header .site-nav a { font-size: 10px; min-height: 32px; }
+  .scene-legend { top: 132px; }
+  .scene-legend ol { gap: 2px 16px; }
+  .scene-legend > a { font-size: 10px; }
+  .spatial-map { padding: 16px; gap: 12px; }
+  .spatial-map a { padding: 12px; font-size: 13px; }
+}
+.site-nav a, .secondary-entry, .list-navigation a, .back-link, .content-footer a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; text-underline-offset: 4px; }
+.site-nav a[aria-current="page"] { font-weight: 700; }
+.secondary-entry { margin-left: 20px; }
+.zone-index li > a { display: flex; gap: 12px; width: 100%; min-height: 44px; align-items: center; text-decoration: none; }
+.zone-index li > a:hover { text-decoration: underline; }
+.content-page { max-width: 1100px; margin: auto; padding: 0 32px; line-height: 1.8; }
+.content-page h1 { font-size: clamp(32px, 5vw, 56px); letter-spacing: -1.5px; margin: 25px 0; }
+.content-page h2 { font-size: 24px; font-weight: 500; }
+.content-page p, .skills-list { max-width: 75ch; }
+.content-page section { padding: 24px 0; border-top: 1px solid #c9cfc3; scroll-margin-top: 24px; }
+.project-card { padding: 24px; margin: 20px 0; background: #e6eadd; border: 1px solid #b8c4b5; border-radius: 12px; }
+.project-card .eyebrow { margin-bottom: 12px; }
+.content-note { font-size: 13px; color: #52684e; }
+.content-page button:disabled { padding: 12px; cursor: not-allowed; }
+.list-navigation, .content-footer { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.content-footer { border-top: 1px solid #c9cfc3; margin-top: 32px; padding: 16px 0; }
+.skills-list dt { font-weight: bold; margin-top: 16px; }
+.skills-list dd { margin: 0; }
+h2[tabindex="-1"]:focus { outline: none; }
+@media (max-width: 750px) {
+  .site-header { height: auto; min-height: 88px; padding: 16px 0; flex-wrap: wrap; gap: 12px; }
+  .site-nav { gap: 4px 16px; }
+  .site-nav a { font-size: 12px; }
+  .secondary-entry { margin: 12px 12px 0 0; }
+  .content-page { padding: 0 24px; }
+}
 @media (max-height: 500px) {
   .scene-legend {
     display: none;
