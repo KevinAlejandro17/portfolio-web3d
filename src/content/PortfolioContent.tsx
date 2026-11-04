@@ -1,3 +1,4 @@
+import ContactForm from './ContactForm';
 import { Fragment } from 'react';
 import { CHANNELS, PROFILE, PROJECTS, SKILLS, projectHref, projectTitle, safeExternalUrl, textOrPending, type Project } from './portfolio';
 
@@ -26,4 +27,4 @@ export function ProjectDetail({ project }: { project: Project }) {
 export function ContactChannels() {
   return <ul className="contact-channels">{CHANNELS.map(channel => <li key={channel.label}><ExternalLink url={channel.url}>{channel.label === 'GitHub' ? 'Abrir GitHub de Kevin Abadia' : channel.label}</ExternalLink></li>)}</ul>;
 }
-export function Contact() { return <><p>Puedes consultar mi trabajo y conectar desde mi perfil de GitHub.</p><ContactChannels /><p>Envío de contacto pendiente de configurar.</p></>; }
+export function Contact() { return <><p>Puedes consultar mi trabajo y conectar desde mi perfil de GitHub.</p><ContactChannels /><ContactForm /></>; }
