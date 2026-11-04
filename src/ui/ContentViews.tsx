@@ -4,76 +4,9 @@ import { type View } from "./routes";
 import SiteNavigation from "./SiteNavigation";
 import SpatialMap from "./SpatialMap";
 
-function Profile() {
-  return (
-    <>
-      <p>
-        Soy Kevin Abadia. Este portafolio reúne mi trabajo y las ideas que
-        quiero construir.
-      </p>
-      <p>
-        Estoy construyendo una experiencia espacial con React, TypeScript y
-        Three.js, con formas directas de consultar el contenido.
-      </p>
-      <a href="#galeria">Conocer mi trabajo</a>
-      <p>
-        La trayectoria ampliada y el CV se incorporarán con el contenido
-        definitivo.
-      </p>
-      <button disabled>CV pendiente</button>
-    </>
-  );
-}
-function Projects() {
-  return (
-    <article className="project-card">
-      <p className="eyebrow">EXPERIENCIA 3D</p>
-      <h2>Portafolio espacial</h2>
-      <p>
-        Un mundo para presentar trabajo y habilidades mediante cuatro zonas.
-      </p>
-      <p>React · TypeScript · Three.js · React Three Fiber</p>
-      <a href="#detalle/portafolio">Ver proyecto</a>
-      <p className="content-note">
-        En desarrollo: bienvenida, modelos 3D originales, avatar estilizado y
-        cámara. Los contenidos definitivos y las interacciones se incorporan en
-        los próximos sprints.
-      </p>
-    </article>
-  );
-}
-function Skills() {
-  return (
-    <dl className="skills-list">
-      <dt>Interfaz web</dt>
-      <dd>React y TypeScript en la base de este portafolio.</dd>
-      <dt>Experiencia 3D</dt>
-      <dd>
-        Three.js, React Three Fiber y Drei para la escena y sus controles.
-      </dd>
-      <dt>Diseño del recorrido</dt>
-      <dd>Wireframes, orientación espacial y navegación HTML.</dd>
-    </dl>
-  );
-}
-function Contact() {
-  return (
-    <>
-      <p>Puedes consultar mi trabajo y conectar desde mi perfil de GitHub.</p>
-      <a
-        href="https://github.com/KevinAlejandro17"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Abrir GitHub de Kevin Abadia (nueva pestaña)
-      </a>
-      <p>
-        El correo, otros perfiles y el formulario se incorporarán cuando estén
-        configurados. Aquí no se envían mensajes.
-      </p>
-    </>
-  );
-}
+import { Profile, Projects, Skills, Contact, ProjectDetail } from "../content/PortfolioContent";
+import { PROJECTS, projectTitle } from "../content/portfolio";
+
 const titles: Partial<Record<View, string>> = {
   mapa: "Un mundo con cuatro paradas.",
   galeria: "Ideas puestas en práctica.",
@@ -91,6 +24,7 @@ export default function ContentViews({
   section: string;
 }) {
   const main = useRef<HTMLElement>(null);
+  const project = PROJECTS.find(item => item.id === section);
   useEffect(() => {
     const target =
       view === "lista" &&
@@ -115,47 +49,13 @@ export default function ContentViews({
         Volver al mundo
       </a>
       <h1 tabIndex={-1}>
-        {view === "detalle" && section !== "portafolio"
-          ? "Proyecto no encontrado"
-          : titles[view]}
+        {view === "detalle" ? (project ? projectTitle(project) : "Proyecto no encontrado") : titles[view]}
       </h1>
       {view === "sobre-mi" && <Profile />}
       {view === "mapa" && <SpatialMap />}
       {view === "galeria" && <Projects />}
       {view === "contacto" && <Contact />}
-      {view === "detalle" &&
-        (section === "portafolio" ? (
-          <>
-            <a href="#galeria">Volver a proyectos</a>
-            <h2>El contexto</h2>
-            <p>
-              Presentar el perfil y el trabajo mediante un mundo con cuatro
-              zonas y una alternativa de lectura directa.
-            </p>
-            <h2>Las decisiones</h2>
-            <p>
-              Separar la interfaz HTML del renderizador 3D, compartir destinos y
-              conservar la navegación si falla WebGL.
-            </p>
-            <h2>Estado del proyecto</h2>
-            <p>
-              En desarrollo. La base utiliza React, Vite, TypeScript, Three.js,
-              React Three Fiber y Drei.
-            </p>
-            <a
-              href="https://github.com/KevinAlejandro17/portfolio-web3d"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Ver repositorio (nueva pestaña)
-            </a>
-          </>
-        ) : (
-          <p>
-            El proyecto solicitado no está disponible.{" "}
-            <a href="#galeria">Volver a proyectos</a>
-          </p>
-        ))}
+      {view === "detalle" && <><a href="#galeria">Volver a proyectos</a>{project ? <ProjectDetail project={project} /> : <p>El proyecto solicitado no está disponible.</p>}</>}
       {view === "lista" && (
         <>
           <p>
