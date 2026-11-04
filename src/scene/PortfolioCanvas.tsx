@@ -1,9 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Canvas } from "@react-three/fiber";
 import { SceneUnavailable } from "../ui/SceneBoundary";
 import SceneCamera from "./SceneCamera";
 import SceneEnvironment from "./SceneEnvironment";
 import Ground from "./Ground";
+import type { CameraMode } from "./input";
+const PhysicsWorld = lazy(() => import("./PhysicsWorld"));
 import SceneAssets, { clearFailedModels, preloadModels } from "./SceneAssets";
 import {
   ASSETS,
@@ -13,6 +22,7 @@ import {
 } from "./assets";
 import CameraControls from "./CameraControls";
 import ZoneLabelProjection from "./ZoneLabelProjection";
+import { PROJECTS, projectHref, projectTitle } from "../content/portfolio";
 import { ZONES } from "./world";
 import { ZONE_DESTINATIONS } from "../ui/routes";
 
@@ -29,8 +39,10 @@ function hasWebGL2() {
 /** Canvas owns the renderer; scene modules only own their respective objects. */
 export default function PortfolioCanvas({
   resetVersion,
+  mode,
 }: {
   resetVersion: number;
+  mode: CameraMode;
 }) {
   const labels = useRef<(HTMLAnchorElement | null)[]>([]);
   const [supported] = useState(hasWebGL2);
@@ -81,8 +93,11 @@ export default function PortfolioCanvas({
         <SceneCamera />
         <SceneEnvironment />
         <Ground />
+        <Suspense fallback={null}>
+          <PhysicsWorld mode={mode} resetVersion={resetVersion} />
+        </Suspense>
         <SceneAssets key={assetVersion} report={report} />
-        <CameraControls resetVersion={resetVersion} />
+        {mode === "orbit" && <CameraControls resetVersion={resetVersion} />}
         <ZoneLabelProjection labels={labels} />
       </Canvas>
       <div
@@ -129,6 +144,13 @@ export default function PortfolioCanvas({
           </li>
         ))}
       </ul>
+      <nav className="stand-alternatives" aria-label="Proyectos del mundo">
+        {PROJECTS.map((project) => (
+          <a key={project.id} href={projectHref(project.id)}>
+            Abrir {projectTitle(project)}
+          </a>
+        ))}
+      </nav>
       <div className="world-labels" aria-label="Zonas del mundo">
         {ZONES.map((zone, index) => (
           <a

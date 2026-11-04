@@ -3,6 +3,9 @@ import { useGLTF, useTexture } from "@react-three/drei";
 import { Mesh, MeshMatcapMaterial, SRGBColorSpace } from "three";
 import { ASSETS, MATCAP_URL, type AssetId, type AssetState } from "./assets";
 import { ZONES } from "./world";
+import InteractiveDestination from "./InteractiveDestination";
+import { ZONE_DESTINATIONS } from "../ui/routes";
+import { PROJECTS, projectHref } from "../content/portfolio";
 type Report = (id: AssetId, state: AssetState) => void;
 // These exports need no Draco decoder. Meshopt decoding is bundled, not fetched from a CDN.
 export function preloadModels() {
@@ -98,6 +101,16 @@ class AssetBoundary extends Component<
     return this.state.failed ? <Placeholder failed /> : this.props.children;
   }
 }
+// Reuse the original GLB and loader cache for the moving visitor. Failure stays local.
+export function VisitorModel() {
+  return (
+    <group scale={0.4} position={[0, -0.58, 0]} rotation={[0, Math.PI, 0]}>
+      <AssetBoundary id="avatar" report={() => {}}>
+        <Model asset={ASSETS[0]} report={() => {}} />
+      </AssetBoundary>
+    </group>
+  );
+}
 // Isolate failures by asset; cached glTF geometry and textures remain loader-owned.
 export default function SceneAssets({ report }: { report: Report }) {
   return (
@@ -114,15 +127,23 @@ export default function SceneAssets({ report }: { report: Report }) {
               <boxGeometry args={[3.6, 0.16, 3.4]} />
               <meshStandardMaterial color="#f6f0df" roughness={0.95} />
             </mesh>
-            <AssetBoundary id={asset.id} report={report}>
-              <Suspense fallback={<Placeholder />}>
-                {asset.id === "skills" ? (
-                  <MatcapModel asset={asset} report={report} />
-                ) : (
-                  <Model asset={asset} report={report} />
-                )}
-              </Suspense>
-            </AssetBoundary>
+            <InteractiveDestination
+              href={
+                asset.id === "gallery" && PROJECTS[0]
+                  ? projectHref(PROJECTS[0].id)
+                  : ZONE_DESTINATIONS[asset.zone]
+              }
+            >
+              <AssetBoundary id={asset.id} report={report}>
+                <Suspense fallback={<Placeholder />}>
+                  {asset.id === "skills" ? (
+                    <MatcapModel asset={asset} report={report} />
+                  ) : (
+                    <Model asset={asset} report={report} />
+                  )}
+                </Suspense>
+              </AssetBoundary>
+            </InteractiveDestination>
           </group>
         );
       })}

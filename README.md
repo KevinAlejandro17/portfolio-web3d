@@ -24,7 +24,7 @@ El Sprint 2 incorpora modelos GLB originales, mapas PBR, Matcap y presets de ilu
 - `public/assets`: modelos y texturas futuros.
 - `docs`: diseño y verificación de los criterios del sprint.
 
-El Sprint 1 prepara la bienvenida, el blockout y la exploración con cámara. Los modelos finales, contenido completo, físicas y publicación pertenecen a sprints posteriores.
+El Sprint 3 incorpora físicas locales con Rapier, avatar controlado por teclado, cámara de tercera persona, stands seleccionables y contenido HTML compartido con galería, filtros, perfil, habilidades y contacto. Ver `docs/sprint-3-implementation.md` y `docs/sprint-3-verification.md`. La integración de los PR y el envío real de contacto siguen pendientes; no se ha publicado un despliegue.
 
 ## Recorrido
 
@@ -54,4 +54,12 @@ Ver `docs/verification.md` para los escenarios y límites de la revisión.
 
 El diseño vigente se documenta en `docs/design-v2.md` y se revisa en `docs/wireframes.html`: nueve vistas con navegación, galería, detalle, contacto de demostración, perfil, lectura en lista y ficha móvil. Para abrir el atlas, sirve el repositorio por HTTP, por ejemplo con `python3 -m http.server 8000`, y visita `/docs/wireframes.html`.
 
-La distribución estática equivalente está en `wireframes-netlify/`. La referencia indicada es https://portfolio-web-3d.netlify.app/; su fuente disponible es el commit `1edda299`. El prototipo y la aplicación React tienen estados de implementación distintos: la nueva navegación del atlas aún debe adaptarse al producto. La matriz de diferencias y dependencias está en la especificación v2.
+La distribución estática equivalente está en `wireframes-netlify/`. La referencia indicada es https://portfolio-web-3d.netlify.app/; su fuente disponible es el commit `1edda299`. El prototipo y la aplicación React tienen estados de implementación distintos; las ramas de los sprints 1–3 implementan el recorrido y documentan sus criterios pendientes. La matriz de diferencias y dependencias está en la especificación v2.
+
+## Interactividad y contacto · Sprint 3
+
+En el selector de cámara, **Orbital** conserva arrastre, zoom y flechas con foco en Canvas. **Tercera persona** permite caminar con WASD/flechas y sigue al avatar. El movimiento respeta obstáculos y límites, no captura entradas en enlaces/formularios y se limpia al perder foco. Los modelos, el motor físico y su WASM se cargan desde el propio build al explorar; la lectura en lista sigue disponible sin WebGL.
+
+El proyecto verificado es Portafolio espacial. La galería admite filtros Todos, Interfaces web y Experiencias 3D y conserva el filtro de sesión al regresar del detalle. Los datos editables viven en `src/content/portfolio.ts`.
+
+El contacto ofrece GitHub y marca canales ausentes como pendientes. **Probar validación** nunca envía. **Enviar mensaje** requiere un servicio que confirme aceptación; no simula éxito. Hay un adaptador Netlify/Resend opcional en `netlify/functions/contact.mjs`, sin configurar ni desplegar. Requiere proveedor confirmado, destinatario, remitente autorizado y secretos exclusivamente del servidor. `npm run preview` no ejecuta esa función; las pruebas de contacto usan mocks explícitos y no acreditan entrega real.
