@@ -15,6 +15,7 @@ import {
 } from "./assets";
 import CameraControls from "./CameraControls";
 import ZoneLabelProjection from "./ZoneLabelProjection";
+import { PROJECTS, projectHref, projectTitle } from "../content/portfolio";
 import { ZONES } from "./world";
 import { ZONE_DESTINATIONS } from "../ui/routes";
 
@@ -133,6 +134,9 @@ export default function PortfolioCanvas({
           </li>
         ))}
       </ul>
+      <nav className="stand-alternatives" aria-label="Proyectos del mundo">
+        {PROJECTS.map(project => <a key={project.id} href={projectHref(project.id)}>Abrir {projectTitle(project)}</a>)}
+      </nav>
       <div className="world-labels" aria-label="Zonas del mundo">
         {ZONES.map((zone, index) => (
           <a

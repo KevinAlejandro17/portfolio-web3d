@@ -3,6 +3,8 @@ import { useGLTF, useTexture } from "@react-three/drei";
 import { Mesh, MeshMatcapMaterial, SRGBColorSpace } from "three";
 import { ASSETS, MATCAP_URL, type AssetId, type AssetState } from "./assets";
 import { ZONES } from "./world";
+import InteractiveDestination from "./InteractiveDestination";
+import { PROJECTS, projectHref } from "../content/portfolio";
 type Report = (id: AssetId, state: AssetState) => void;
 // These exports need no Draco decoder. Meshopt decoding is bundled, not fetched from a CDN.
 export function preloadModels() {
@@ -120,15 +122,13 @@ export default function SceneAssets({ report }: { report: Report }) {
               <boxGeometry args={[3.6, 0.16, 3.4]} />
               <meshStandardMaterial color="#f6f0df" roughness={0.95} />
             </mesh>
-            <AssetBoundary id={asset.id} report={report}>
+            {asset.id === "gallery" ? <InteractiveDestination href={projectHref(PROJECTS[0].id)}>
+              <AssetBoundary id={asset.id} report={report}><Suspense fallback={<Placeholder />}><Model asset={asset} report={report} /></Suspense></AssetBoundary>
+            </InteractiveDestination> : <AssetBoundary id={asset.id} report={report}>
               <Suspense fallback={<Placeholder />}>
-                {asset.id === "skills" ? (
-                  <MatcapModel asset={asset} report={report} />
-                ) : (
-                  <Model asset={asset} report={report} />
-                )}
+                {asset.id === "skills" ? <MatcapModel asset={asset} report={report} /> : <Model asset={asset} report={report} />}
               </Suspense>
-            </AssetBoundary>
+            </AssetBoundary>}
           </group>
         );
       })}

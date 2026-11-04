@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ZONES } from "../scene/world";
 import { type View } from "./routes";
+import ProjectGallery from "../content/ProjectGallery";
 import SiteNavigation from "./SiteNavigation";
 import SpatialMap from "./SpatialMap";
 
@@ -53,7 +54,7 @@ export default function ContentViews({
       </h1>
       {view === "sobre-mi" && <Profile />}
       {view === "mapa" && <SpatialMap />}
-      {view === "galeria" && <Projects />}
+      {view === "galeria" && <ProjectGallery />}
       {view === "contacto" && <Contact />}
       {view === "detalle" && <><a href="#galeria">Volver a proyectos</a>{project ? <ProjectDetail project={project} /> : <p>El proyecto solicitado no está disponible.</p>}</>}
       {view === "lista" && (
