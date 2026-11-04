@@ -602,6 +602,9 @@ figcaption {
   vertical-align: middle;
   flex-shrink: 0;
 }
+.asset-feedback { position: absolute; left: 28px; bottom: 105px; z-index: 4; max-width: min(420px,calc(100% - 56px)); background: #f8f6edf5; border: 1px solid #c6d0bd; padding: 12px 16px; font-size: 12px; line-height: 1.6; }
+.asset-feedback.sr-only { padding: 0; border: 0; }
+.asset-feedback button { padding: 8px 12px; background: #193b36; color: #fffdf5; border: 0; }
 .monogram > .icon {
   margin-left: 8px;
   width: 22px;
