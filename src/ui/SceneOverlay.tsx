@@ -7,7 +7,9 @@ import SiteNavigation from "./SiteNavigation";
 
 export default function SceneOverlay({
   onBack,
-  onReset, mode, onModeChange,
+  onReset,
+  mode,
+  onModeChange,
 }: {
   onBack: () => void;
   onReset: () => void;
@@ -50,16 +52,37 @@ export default function SceneOverlay({
         <span>Primer recorrido · Espacio en construcción</span>
       </aside>
       <div className="scene-toolbar">
-        <label className="camera-mode">Cámara
-          <select value={mode} onChange={event => onModeChange(event.target.value as CameraMode)} aria-label="Modo de cámara">
-            <option value="orbit">Orbital</option><option value="third-person">Tercera persona</option>
+        <label className="camera-mode">
+          Cámara
+          <select
+            value={mode}
+            onChange={(event) => onModeChange(event.target.value as CameraMode)}
+            aria-label="Modo de cámara"
+          >
+            <option value="orbit">Orbital</option>
+            <option value="third-person">Tercera persona</option>
           </select>
         </label>
         <details className="camera-help">
           <summary id="camera-help">Controles de la cámara</summary>
           <p>
             <strong>Haz tuyo el punto de vista.</strong>
-            {mode === 'orbit' ? <><span>Arrastra para girar · Rueda o dos dedos para zoom.</span><span>Teclado: enfoca el mundo y usa flechas, +/− e Inicio.</span></> : <><span>Enfoca el mundo y usa WASD o flechas para caminar.</span><span>La cámara sigue al avatar. Cambia a Orbital para girar o usar zoom. En móvil puedes usar los destinos HTML.</span></>}
+            {mode === "orbit" ? (
+              <>
+                <span>Arrastra para girar · Rueda o dos dedos para zoom.</span>
+                <span>
+                  Teclado: enfoca el mundo y usa flechas, +/− e Inicio.
+                </span>
+              </>
+            ) : (
+              <>
+                <span>Enfoca el mundo y usa WASD o flechas para caminar.</span>
+                <span>
+                  La cámara sigue al avatar. Cambia a Orbital para girar o usar
+                  zoom. En móvil puedes usar los destinos HTML.
+                </span>
+              </>
+            )}
           </p>
         </details>
         <button

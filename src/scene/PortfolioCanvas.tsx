@@ -1,4 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Canvas } from "@react-three/fiber";
 import { SceneUnavailable } from "../ui/SceneBoundary";
 import SceneCamera from "./SceneCamera";
@@ -31,7 +38,8 @@ function hasWebGL2() {
 
 /** Canvas owns the renderer; scene modules only own their respective objects. */
 export default function PortfolioCanvas({
-  resetVersion, mode,
+  resetVersion,
+  mode,
 }: {
   resetVersion: number;
   mode: CameraMode;
@@ -85,7 +93,9 @@ export default function PortfolioCanvas({
         <SceneCamera />
         <SceneEnvironment />
         <Ground />
-        <Suspense fallback={null}><PhysicsWorld mode={mode} resetVersion={resetVersion} /></Suspense>
+        <Suspense fallback={null}>
+          <PhysicsWorld mode={mode} resetVersion={resetVersion} />
+        </Suspense>
         <SceneAssets key={assetVersion} report={report} />
         {mode === "orbit" && <CameraControls resetVersion={resetVersion} />}
         <ZoneLabelProjection labels={labels} />
@@ -135,7 +145,11 @@ export default function PortfolioCanvas({
         ))}
       </ul>
       <nav className="stand-alternatives" aria-label="Proyectos del mundo">
-        {PROJECTS.map(project => <a key={project.id} href={projectHref(project.id)}>Abrir {projectTitle(project)}</a>)}
+        {PROJECTS.map((project) => (
+          <a key={project.id} href={projectHref(project.id)}>
+            Abrir {projectTitle(project)}
+          </a>
+        ))}
       </nav>
       <div className="world-labels" aria-label="Zonas del mundo">
         {ZONES.map((zone, index) => (

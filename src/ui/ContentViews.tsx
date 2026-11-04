@@ -5,7 +5,13 @@ import ProjectGallery from "../content/ProjectGallery";
 import SiteNavigation from "./SiteNavigation";
 import SpatialMap from "./SpatialMap";
 
-import { Profile, Projects, Skills, Contact, ProjectDetail } from "../content/PortfolioContent";
+import {
+  Profile,
+  Projects,
+  Skills,
+  Contact,
+  ProjectDetail,
+} from "../content/PortfolioContent";
 import { PROJECTS, projectTitle } from "../content/portfolio";
 
 const titles: Partial<Record<View, string>> = {
@@ -25,7 +31,7 @@ export default function ContentViews({
   section: string;
 }) {
   const main = useRef<HTMLElement>(null);
-  const project = PROJECTS.find(item => item.id === section);
+  const project = PROJECTS.find((item) => item.id === section);
   useEffect(() => {
     const target =
       view === "lista" &&
@@ -50,13 +56,40 @@ export default function ContentViews({
         Volver al mundo
       </a>
       <h1 tabIndex={-1}>
-        {view === "detalle" ? (project ? projectTitle(project) : "Proyecto no encontrado") : titles[view]}
+        {view === "detalle"
+          ? project
+            ? projectTitle(project)
+            : "Proyecto no encontrado"
+          : titles[view]}
       </h1>
-      {view === "sobre-mi" && <><section aria-label="Perfil de Kevin Abadia"><Profile /></section><section aria-label="Habilidades del portafolio"><h2>Habilidades en este proyecto</h2><p>Estas tecnologías están verificadas en el repositorio; no representan niveles de dominio ni experiencia laboral acreditada.</p><Skills /></section></>}
+      {view === "sobre-mi" && (
+        <>
+          <section aria-label="Perfil de Kevin Abadia">
+            <Profile />
+          </section>
+          <section aria-label="Habilidades del portafolio">
+            <h2>Habilidades en este proyecto</h2>
+            <p>
+              Estas tecnologías están verificadas en el repositorio; no
+              representan niveles de dominio ni experiencia laboral acreditada.
+            </p>
+            <Skills />
+          </section>
+        </>
+      )}
       {view === "mapa" && <SpatialMap />}
       {view === "galeria" && <ProjectGallery />}
       {view === "contacto" && <Contact />}
-      {view === "detalle" && <><a href="#galeria">Volver a proyectos</a>{project ? <ProjectDetail project={project} /> : <p>El proyecto solicitado no está disponible.</p>}</>}
+      {view === "detalle" && (
+        <>
+          <a href="#galeria">Volver a proyectos</a>
+          {project ? (
+            <ProjectDetail project={project} />
+          ) : (
+            <p>El proyecto solicitado no está disponible.</p>
+          )}
+        </>
+      )}
       {view === "lista" && (
         <>
           <p>

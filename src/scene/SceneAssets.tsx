@@ -103,9 +103,13 @@ class AssetBoundary extends Component<
 }
 // Reuse the original GLB and loader cache for the moving visitor. Failure stays local.
 export function VisitorModel() {
-  return <group scale={0.4} position={[0, -0.58, 0]} rotation={[0, Math.PI, 0]}>
-    <AssetBoundary id="avatar" report={() => {}}><Model asset={ASSETS[0]} report={() => {}} /></AssetBoundary>
-  </group>;
+  return (
+    <group scale={0.4} position={[0, -0.58, 0]} rotation={[0, Math.PI, 0]}>
+      <AssetBoundary id="avatar" report={() => {}}>
+        <Model asset={ASSETS[0]} report={() => {}} />
+      </AssetBoundary>
+    </group>
+  );
 }
 // Isolate failures by asset; cached glTF geometry and textures remain loader-owned.
 export default function SceneAssets({ report }: { report: Report }) {
@@ -123,10 +127,20 @@ export default function SceneAssets({ report }: { report: Report }) {
               <boxGeometry args={[3.6, 0.16, 3.4]} />
               <meshStandardMaterial color="#f6f0df" roughness={0.95} />
             </mesh>
-            <InteractiveDestination href={asset.id === "gallery" ? projectHref(PROJECTS[0].id) : ZONE_DESTINATIONS[asset.zone]}>
+            <InteractiveDestination
+              href={
+                asset.id === "gallery" && PROJECTS[0]
+                  ? projectHref(PROJECTS[0].id)
+                  : ZONE_DESTINATIONS[asset.zone]
+              }
+            >
               <AssetBoundary id={asset.id} report={report}>
                 <Suspense fallback={<Placeholder />}>
-                  {asset.id === "skills" ? <MatcapModel asset={asset} report={report} /> : <Model asset={asset} report={report} />}
+                  {asset.id === "skills" ? (
+                    <MatcapModel asset={asset} report={report} />
+                  ) : (
+                    <Model asset={asset} report={report} />
+                  )}
                 </Suspense>
               </AssetBoundary>
             </InteractiveDestination>

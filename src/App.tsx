@@ -31,7 +31,8 @@ export default function App() {
         </Suspense>
       </SceneBoundary>
       <SceneOverlay
-        mode={mode} onModeChange={setMode}
+        mode={mode}
+        onModeChange={setMode}
         onBack={() => navigate("#bienvenida")}
         onReset={() => setResetVersion((value) => value + 1)}
       />
