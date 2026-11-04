@@ -693,3 +693,6 @@ h2[tabindex="-1"]:focus { outline: none; }
     display: none;
   }
 }
+.camera-mode { pointer-events: auto; display: grid; gap: 4px; background: #f8f6ed; padding: 8px 12px; border: 1px solid #b8c4b5; font-size: 11px; }
+.camera-mode select { min-height: 32px; color: inherit; background: #f8f6ed; border: 0; font: inherit; }
+select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #b55e3d; outline-offset: 3px; }

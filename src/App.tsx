@@ -5,10 +5,13 @@ import SceneBoundary from "./ui/SceneBoundary";
 import ContentViews from "./ui/ContentViews";
 import { navigate, useRoute } from "./ui/routes";
 
+import type { CameraMode } from "./scene/input";
+
 const PortfolioCanvas = lazy(() => import("./scene/PortfolioCanvas"));
 
 export default function App() {
   const { view, section } = useRoute();
+  const [mode, setMode] = useState<CameraMode>("orbit");
   const [resetVersion, setResetVersion] = useState(0);
   if (view === "bienvenida")
     return <Welcome onExplore={() => navigate("#exploracion")} />;
@@ -24,10 +27,11 @@ export default function App() {
             </div>
           }
         >
-          <PortfolioCanvas resetVersion={resetVersion} />
+          <PortfolioCanvas resetVersion={resetVersion} mode={mode} />
         </Suspense>
       </SceneBoundary>
       <SceneOverlay
+        mode={mode} onModeChange={setMode}
         onBack={() => navigate("#bienvenida")}
         onReset={() => setResetVersion((value) => value + 1)}
       />

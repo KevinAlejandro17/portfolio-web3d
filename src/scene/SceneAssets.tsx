@@ -98,6 +98,12 @@ class AssetBoundary extends Component<
     return this.state.failed ? <Placeholder failed /> : this.props.children;
   }
 }
+// Reuse the original GLB and loader cache for the moving visitor. Failure stays local.
+export function VisitorModel() {
+  return <group scale={0.4} position={[0, -0.58, 0]} rotation={[0, Math.PI, 0]}>
+    <AssetBoundary id="avatar" report={() => {}}><Model asset={ASSETS[0]} report={() => {}} /></AssetBoundary>
+  </group>;
+}
 // Isolate failures by asset; cached glTF geometry and textures remain loader-owned.
 export default function SceneAssets({ report }: { report: Report }) {
   return (

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { SceneUnavailable } from "../ui/SceneBoundary";
 import SceneCamera from "./SceneCamera";
 import SceneEnvironment from "./SceneEnvironment";
 import Ground from "./Ground";
-import PhysicsWorld from "./PhysicsWorld";
+import type { CameraMode } from "./input";
+const PhysicsWorld = lazy(() => import("./PhysicsWorld"));
 import SceneAssets, { clearFailedModels, preloadModels } from "./SceneAssets";
 import {
   ASSETS,
@@ -29,9 +30,10 @@ function hasWebGL2() {
 
 /** Canvas owns the renderer; scene modules only own their respective objects. */
 export default function PortfolioCanvas({
-  resetVersion,
+  resetVersion, mode,
 }: {
   resetVersion: number;
+  mode: CameraMode;
 }) {
   const labels = useRef<(HTMLAnchorElement | null)[]>([]);
   const [supported] = useState(hasWebGL2);
@@ -82,9 +84,9 @@ export default function PortfolioCanvas({
         <SceneCamera />
         <SceneEnvironment />
         <Ground />
-        <PhysicsWorld />
+        <Suspense fallback={null}><PhysicsWorld mode={mode} resetVersion={resetVersion} /></Suspense>
         <SceneAssets key={assetVersion} report={report} />
-        <CameraControls resetVersion={resetVersion} />
+        {mode === "orbit" && <CameraControls resetVersion={resetVersion} />}
         <ZoneLabelProjection labels={labels} />
       </Canvas>
       <div
