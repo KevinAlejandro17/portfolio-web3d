@@ -1,29 +1,51 @@
 import { Sky } from "@react-three/drei";
+import { LIGHTING_PRESETS, type LightingPreset } from "./lighting";
 
-/** Procedural sky and local lights keep the initial world free of remote assets. */
-export default function SceneEnvironment() {
+export default function SceneEnvironment({
+  preset = "daylight",
+}: {
+  preset?: LightingPreset;
+}) {
+  const light = LIGHTING_PRESETS[preset];
   return (
     <>
-      <color attach="background" args={["#e0e7dc"]} />
+      <color attach="background" args={[light.sky]} />
       <Sky
         distance={4500}
-        sunPosition={[40, 18, -40]}
+        sunPosition={light.sunPosition}
         turbidity={4}
         rayleigh={0.35}
         mieCoefficient={0.004}
       />
-      <fog attach="fog" args={["#e0e7dc", 45, 100]} />
-      <hemisphereLight args={["#f8f4e8", "#9bad91", 2]} />
+      <fog attach="fog" args={[light.sky, 45, 100]} />
+      <ambientLight intensity={light.ambient} />
+      <hemisphereLight args={["#f8f4e8", "#9bad91", light.hemisphere]} />
       <directionalLight
-        position={[4, 12, 7]}
-        intensity={2.4}
+        position={light.sunPosition}
+        intensity={light.sun}
         castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={12}
-        shadow-camera-bottom={-12}
+        shadow-mapSize={[light.shadowSize, light.shadowSize]}
+        shadow-camera-left={-light.shadowExtent}
+        shadow-camera-right={light.shadowExtent}
+        shadow-camera-top={light.shadowExtent}
+        shadow-camera-bottom={-light.shadowExtent}
+        shadow-camera-near={0.5}
+        shadow-camera-far={40}
         shadow-normalBias={0.04}
+      />
+      <pointLight
+        position={[-3.3, 3, -2.5]}
+        color="#b8e3c8"
+        intensity={light.accents}
+        distance={9}
+        decay={2}
+      />
+      <pointLight
+        position={[3.1, 3, -2.5]}
+        color="#bacded"
+        intensity={light.accents}
+        distance={9}
+        decay={2}
       />
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}

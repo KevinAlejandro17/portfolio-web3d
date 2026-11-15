@@ -1,0 +1,50 @@
+{
+  "generator": "Blender 4.3.2",
+  "license": "Original project assets; see LICENSE.txt",
+  "assets": [
+    {
+      "id": "avatar",
+      "file": "models/avatar.glb",
+      "bytes": 76540,
+      "triangles": 1396,
+      "sha256": "8e2cb2c724b91df0fa3e25aacfddf7d1510b19c1e67c319a28c3f315dd9749a9",
+      "compression": "none",
+      "units": "metres",
+      "up": "+Y",
+      "front": "+Z"
+    },
+    {
+      "id": "gallery",
+      "file": "models/gallery.glb",
+      "bytes": 143296,
+      "triangles": 3252,
+      "sha256": "c2309386f781c8d1055053db77b129763ecc89779a564d3fb7c4ca0da79b2ba5",
+      "compression": "none",
+      "units": "metres",
+      "up": "+Y",
+      "front": "+Z"
+    },
+    {
+      "id": "skills",
+      "file": "models/skills.glb",
+      "bytes": 69716,
+      "triangles": 1208,
+      "sha256": "d78304eacb3af7d62f4df6b9f21ac7220cf5923fd7f4486e0b8a41109b5e3406",
+      "compression": "none",
+      "units": "metres",
+      "up": "+Y",
+      "front": "+Z"
+    },
+    {
+      "id": "contact",
+      "file": "models/contact.glb",
+      "bytes": 45120,
+      "triangles": 648,
+      "sha256": "c9bc7d80b2beaf2a86707716488a500cea8bf2e786af84bf3cbae9bcc78b6f80",
+      "compression": "none",
+      "units": "metres",
+      "up": "+Y",
+      "front": "+Z"
+    }
+  ]
+}

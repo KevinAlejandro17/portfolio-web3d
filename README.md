@@ -17,6 +17,8 @@ npm run preview
 
 ## Estructura
 
+El Sprint 2 incorpora modelos GLB originales, mapas PBR, Matcap y presets de iluminación. Ver `docs/assets-pipeline.md` para regenerarlos desde Blender y `docs/sprint-2-verification.md` para la evidencia. Los modelos se descargan al explorar; la bienvenida y la vista en lista permanecen independientes.
+
 - `src/ui`: interfaz HTML accesible.
 - `src/scene`: Canvas, cámara, entorno y geometrías independientes.
 - `public/assets`: modelos y texturas futuros.

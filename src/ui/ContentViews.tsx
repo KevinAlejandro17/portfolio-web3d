@@ -35,8 +35,9 @@ function Projects() {
       <p>React · TypeScript · Three.js · React Three Fiber</p>
       <a href="#detalle/portafolio">Ver proyecto</a>
       <p className="content-note">
-        En desarrollo: bienvenida, escena inicial y cámara. Los activos y
-        contenidos finales se incorporan en los próximos sprints.
+        En desarrollo: bienvenida, modelos 3D originales, avatar estilizado y
+        cámara. Los contenidos definitivos y las interacciones se incorporan en
+        los próximos sprints.
       </p>
     </article>
   );
