@@ -1,9 +1,20 @@
+import { BOUNDARIES } from "./physics";
 import { RoundedBox } from "@react-three/drei";
 
 /** A local island and intersecting paths organize the four replaceable zones. */
 export default function Ground() {
   return (
     <group name="ground">
+      {BOUNDARIES.map((wall) => (
+        <mesh
+          key={wall.id}
+          position={[wall.position[0], -0.02, wall.position[2]]}
+          receiveShadow
+        >
+          <boxGeometry args={[wall.half[0] * 2, 0.16, wall.half[2] * 2]} />
+          <meshStandardMaterial color="#7f9a7d" />
+        </mesh>
+      ))}
       <RoundedBox
         args={[14, 0.6, 12]}
         radius={0.4}

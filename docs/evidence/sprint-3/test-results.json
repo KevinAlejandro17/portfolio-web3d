@@ -1,0 +1,311 @@
+{
+  "date": "2026-11-04",
+  "command": "CHROMIUM_PATH=/usr/bin/chromium npx playwright test --reporter=list,json",
+  "stats": {
+    "startTime": "2026-11-04T05:47:47.189Z",
+    "duration": 99495.41,
+    "expected": 27,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "tests": [
+    {
+      "file": "assets.spec.ts",
+      "title": "models are lazy, local, reusable and ready with no browser errors",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 6817
+        }
+      ]
+    },
+    {
+      "file": "assets.spec.ts",
+      "title": "a failed model keeps the other assets and navigation usable and can be retried",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 4465
+        }
+      ]
+    },
+    {
+      "file": "assets.spec.ts",
+      "title": "missing Matcap is isolated and recovers alongside portrait and landscape resize",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 3236
+        }
+      ]
+    },
+    {
+      "file": "contact-server.spec.ts",
+      "title": "server rejects invalid contact, cross-origin requests and unconfigured delivery without contacting a provider",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 15
+        }
+      ]
+    },
+    {
+      "file": "contact-server.spec.ts",
+      "title": "server forwards idempotency and reply-to; only provider acceptance produces success (mock evidence)",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 45
+        }
+      ]
+    },
+    {
+      "file": "interactivity.spec.ts",
+      "title": "movement stops on key release, focus loss, hidden tab and mode change; follow camera travels with avatar",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 11945
+        }
+      ]
+    },
+    {
+      "file": "interactivity.spec.ts",
+      "title": "stand raycasting highlights and opens the verified project; keyboard alternative opens same detail",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 5551
+        }
+      ]
+    },
+    {
+      "file": "interactivity.spec.ts",
+      "title": "gallery filters survive details, reload and history; profile and skills stay readable without WebGL",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 697
+        }
+      ]
+    },
+    {
+      "file": "interactivity.spec.ts",
+      "title": "contact validation and demonstration never send; professional links and pending channels are explicit",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 644
+        }
+      ]
+    },
+    {
+      "file": "interactivity.spec.ts",
+      "title": "contact loading, duplicate prevention, rejected response and accepted response use server evidence",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 2895
+        }
+      ]
+    },
+    {
+      "file": "interactivity.spec.ts",
+      "title": "incomplete data is readable and contact boundaries are validated",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 7
+        }
+      ]
+    },
+    {
+      "file": "interactivity.spec.ts",
+      "title": "keyboard-driven avatar collides with the plaza, changes direction and stays inside the island",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 9565
+        }
+      ]
+    },
+    {
+      "file": "navigation.spec.ts",
+      "title": "direct HTML entry, sections and browser history work without loading the renderer",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 2167
+        }
+      ]
+    },
+    {
+      "file": "navigation.spec.ts",
+      "title": "welcome actions and each map destination remain in the same document",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 881
+        }
+      ]
+    },
+    {
+      "file": "navigation.spec.ts",
+      "title": "unsupported WebGL offers an operable HTML portfolio",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 652
+        }
+      ]
+    },
+    {
+      "file": "navigation.spec.ts",
+      "title": "world labels navigate; help and map links do not move the camera",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 1846
+        }
+      ]
+    },
+    {
+      "file": "navigation.spec.ts",
+      "title": "lost WebGL context retains list navigation and can be remounted",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 2178
+        }
+      ]
+    },
+    {
+      "file": "navigation.spec.ts",
+      "title": "all HTML destinations fit mobile and map positions remain discoverable",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 978
+        }
+      ]
+    },
+    {
+      "file": "physics.spec.ts",
+      "title": "Rapier gravity, every solid footprint, sliding and four limits hold at different frame rates",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 114
+        }
+      ]
+    },
+    {
+      "file": "physics.spec.ts",
+      "title": "movement is normalized, aliases do not accumulate and opposites cancel",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 1
+        }
+      ]
+    },
+    {
+      "file": "portfolio.spec.ts",
+      "title": "welcome loads first; explore and return preserve the document",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 3684
+        }
+      ]
+    },
+    {
+      "file": "portfolio.spec.ts",
+      "title": "keyboard and pointer rotate the world, reset restores the composition",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 10364
+        }
+      ]
+    },
+    {
+      "file": "portfolio.spec.ts",
+      "title": "portrait mobile and landscape resize keep the world proportional",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 2786
+        }
+      ]
+    },
+    {
+      "file": "portfolio.spec.ts",
+      "title": "unsupported WebGL and lost context retain an escape to the welcome",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 885
+        }
+      ]
+    },
+    {
+      "file": "portfolio.spec.ts",
+      "title": "context interruption can be recovered by entering again",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 2599
+        }
+      ]
+    },
+    {
+      "file": "portfolio.spec.ts",
+      "title": "camera bounds hold after repeated zoom and orbit inputs",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 47
+        }
+      ]
+    },
+    {
+      "file": "visual.spec.ts",
+      "title": "desktop, mobile and landscape reading screens and camera modes remain operable",
+      "status": "expected",
+      "results": [
+        {
+          "status": "passed",
+          "durationMs": 16041
+        }
+      ]
+    }
+  ]
+}
