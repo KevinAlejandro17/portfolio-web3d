@@ -45,3 +45,9 @@ npm test
 En un entorno con Chromium preinstalado se puede usar `CHROMIUM_PATH=/usr/bin/chromium npm test`. Las pruebas arrancan el build de producción en el puerto 4173; el servidor de desarrollo es independiente. Las capturas y resultados temporales quedan en `work/` (ignorado por Git).
 
 Ver `docs/verification.md` para los escenarios y límites de la revisión.
+
+## Wireframes · versión 2
+
+El diseño vigente se documenta en `docs/design-v2.md` y se revisa en `docs/wireframes.html`: nueve vistas con navegación, galería, detalle, contacto de demostración, perfil, lectura en lista y ficha móvil. Para abrir el atlas, sirve el repositorio por HTTP, por ejemplo con `python3 -m http.server 8000`, y visita `/docs/wireframes.html`.
+
+La distribución estática equivalente está en `wireframes-netlify/`. La referencia indicada es https://portfolio-web-3d.netlify.app/; su fuente disponible es el commit `1edda299`. El prototipo y la aplicación React tienen estados de implementación distintos: la nueva navegación del atlas aún debe adaptarse al producto. La matriz de diferencias y dependencias está en la especificación v2.
