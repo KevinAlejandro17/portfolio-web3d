@@ -1,5 +1,7 @@
 # Verificación del Sprint 1
 
+La adaptación de la aplicación al diseño v2 se verifica en [sprint-1-v2-implementation.md](sprint-1-v2-implementation.md). Los resultados siguientes conservan el registro de las revisiones anteriores.
+
 Este bloque conserva la verificación de la implementación inicial. La adaptación de diseño del 23 de octubre se registra al final; los resultados históricos no acreditan los nuevos criterios de la versión 2.
 
 Fecha de revisión: 15 de octubre de 2026. Entorno: Node.js 24, npm 11 y Chromium mediante Playwright. Renderizado WebGL 2 por software en el entorno de desarrollo.

@@ -18,6 +18,9 @@ export function SceneUnavailable({
           Prueba un navegador con WebGL 2 y aceleración gráfica,
           <br />o vuelve al inicio desde el botón superior.
         </p>
+        <a className="quiet-button" href="#lista">
+          Abrir portafolio en lista
+        </a>
       </div>
     </div>
   );
