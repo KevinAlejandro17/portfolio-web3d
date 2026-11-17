@@ -1,8 +1,23 @@
-import { Component, Suspense, useEffect, useMemo, type ReactNode } from "react";
-import { useGLTF, useTexture } from "@react-three/drei";
-import { Mesh, MeshMatcapMaterial, SRGBColorSpace } from "three";
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
+import { RoundedBox, useGLTF, useTexture } from "@react-three/drei";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import {
+  Group,
+  MathUtils,
+  Mesh,
+  MeshMatcapMaterial,
+  MeshStandardMaterial,
+  SRGBColorSpace,
+} from "three";
 import { ASSETS, MATCAP_URL, type AssetId, type AssetState } from "./assets";
-import { ZONES } from "./world";
+import { ZONES, type Zone, type ZoneId } from "./world";
 type Report = (id: AssetId, state: AssetState) => void;
 // These exports need no Draco decoder. Meshopt decoding is bundled, not fetched from a CDN.
 export function preloadModels() {
@@ -98,22 +113,150 @@ class AssetBoundary extends Component<
     return this.state.failed ? <Placeholder failed /> : this.props.children;
   }
 }
+/**
+ * A stop's plinth: a coloured rim that glows when the stop is hovered or
+ * focused, and a small floating marker that grows to signal the active stop.
+ */
+function ZoneStage({
+  zone,
+  index,
+  active,
+  highlighted,
+  onSelect,
+  onHover,
+  children,
+}: {
+  zone: Zone;
+  index: number;
+  active: boolean;
+  highlighted: boolean;
+  onSelect: (zone: ZoneId) => void;
+  onHover: (zone: ZoneId | null) => void;
+  children: ReactNode;
+}) {
+  const lift = useRef<Group>(null);
+  const marker = useRef<Mesh>(null);
+  const rim = useRef<MeshStandardMaterial>(null);
+  useFrame(({ clock }, delta) => {
+    const level = active ? 1 : highlighted ? 0.6 : 0;
+    if (rim.current)
+      rim.current.emissiveIntensity = MathUtils.damp(
+        rim.current.emissiveIntensity,
+        0.12 + level * 0.85,
+        6,
+        delta,
+      );
+    if (lift.current)
+      lift.current.position.y = MathUtils.damp(
+        lift.current.position.y,
+        active ? 0.08 : 0,
+        6,
+        delta,
+      );
+    if (marker.current) {
+      const t = clock.elapsedTime + index * 0.9;
+      marker.current.rotation.y += delta * (0.6 + level);
+      marker.current.position.y = 2.65 + Math.sin(t * 1.5) * 0.08;
+      const scale = MathUtils.damp(
+        marker.current.scale.x,
+        1 + level * 0.6,
+        6,
+        delta,
+      );
+      marker.current.scale.setScalar(scale);
+    }
+  });
+  const select = (event: ThreeEvent<MouseEvent>) => {
+    // A drag that ends over a stop is an orbit, not a selection.
+    if (event.delta > 6) return;
+    event.stopPropagation();
+    onSelect(zone.id);
+  };
+  return (
+    <group
+      name={`zone-${zone.id}`}
+      position={zone.position}
+      onClick={select}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        onHover(zone.id);
+        document.body.style.cursor = "pointer";
+      }}
+      onPointerOut={() => {
+        onHover(null);
+        document.body.style.cursor = "";
+      }}
+    >
+      <RoundedBox
+        args={[3.86, 0.14, 3.66]}
+        radius={0.07}
+        smoothness={2}
+        position={[0, -0.07, 0]}
+        receiveShadow
+      >
+        <meshStandardMaterial
+          ref={rim}
+          color={zone.color}
+          emissive={zone.color}
+          emissiveIntensity={0.12}
+          roughness={0.7}
+        />
+      </RoundedBox>
+      <group ref={lift}>
+        <RoundedBox
+          args={[3.6, 0.16, 3.4]}
+          radius={0.06}
+          smoothness={2}
+          position={[0, -0.02, 0]}
+          receiveShadow
+        >
+          <meshStandardMaterial color="#f6f0df" roughness={0.9} />
+        </RoundedBox>
+        {children}
+      </group>
+      <mesh ref={marker} position={[0, 2.65, 0]} castShadow>
+        <octahedronGeometry args={[0.13, 0]} />
+        <meshStandardMaterial
+          color={zone.color}
+          emissive={zone.color}
+          emissiveIntensity={0.6}
+          roughness={0.35}
+          flatShading
+        />
+      </mesh>
+    </group>
+  );
+}
 // Isolate failures by asset; cached glTF geometry and textures remain loader-owned.
-export default function SceneAssets({ report }: { report: Report }) {
+export default function SceneAssets({
+  report,
+  focus,
+  hovered,
+  onSelect,
+  onHover,
+}: {
+  report: Report;
+  focus: ZoneId | null;
+  hovered: ZoneId | null;
+  onSelect: (zone: ZoneId) => void;
+  onHover: (zone: ZoneId | null) => void;
+}) {
+  useEffect(() => () => void (document.body.style.cursor = ""), []);
   return (
     <group name="portfolio-assets">
       {ASSETS.map((asset) => {
-        const zone = ZONES.find((item) => item.id === asset.zone)!;
+        const index = ZONES.findIndex((item) => item.id === asset.zone);
+        const zone = ZONES[index];
         return (
-          <group
+          <ZoneStage
             key={asset.id}
-            name={`zone-${zone.id}`}
-            position={zone.position}
+            zone={zone}
+            index={index}
+            active={focus === zone.id}
+            highlighted={hovered === zone.id}
+            onSelect={onSelect}
+            onHover={onHover}
           >
-            <mesh position={[0, -0.02, 0]} receiveShadow>
-              <boxGeometry args={[3.6, 0.16, 3.4]} />
-              <meshStandardMaterial color="#f6f0df" roughness={0.95} />
-            </mesh>
             <AssetBoundary id={asset.id} report={report}>
               <Suspense fallback={<Placeholder />}>
                 {asset.id === "skills" ? (
@@ -123,7 +266,7 @@ export default function SceneAssets({ report }: { report: Report }) {
                 )}
               </Suspense>
             </AssetBoundary>
-          </group>
+          </ZoneStage>
         );
       })}
     </group>
