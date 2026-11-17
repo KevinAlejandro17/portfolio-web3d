@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CameraMode } from "../scene/input";
+import type { LightingPreset } from "../scene/lighting";
 import Icon from "./Icon";
 import { ZONES } from "../scene/world";
 import { ZONE_DESTINATIONS } from "./routes";
@@ -10,11 +11,15 @@ export default function SceneOverlay({
   onReset,
   mode,
   onModeChange,
+  lighting,
+  onLightingChange,
 }: {
   onBack: () => void;
   onReset: () => void;
   mode: CameraMode;
   onModeChange: (mode: CameraMode) => void;
+  lighting: LightingPreset;
+  onLightingChange: (preset: LightingPreset) => void;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -52,17 +57,32 @@ export default function SceneOverlay({
         <span>Primer recorrido · Espacio en construcción</span>
       </aside>
       <div className="scene-toolbar">
-        <label className="camera-mode">
-          Cámara
-          <select
-            value={mode}
-            onChange={(event) => onModeChange(event.target.value as CameraMode)}
-            aria-label="Modo de cámara"
-          >
-            <option value="orbit">Orbital</option>
-            <option value="third-person">Tercera persona</option>
-          </select>
-        </label>
+        <div className="toolbar-controls">
+          <label className="camera-mode">
+            Cámara
+            <select
+              value={mode}
+              onChange={(event) => onModeChange(event.target.value as CameraMode)}
+              aria-label="Modo de cámara"
+            >
+              <option value="orbit">Orbital</option>
+              <option value="third-person">Tercera persona</option>
+            </select>
+          </label>
+          <label className="camera-mode lighting-mode">
+            Luz
+            <select
+              value={lighting}
+              onChange={(event) =>
+                onLightingChange(event.target.value as LightingPreset)
+              }
+              aria-label="Ambiente de luz"
+            >
+              <option value="daylight">Día</option>
+              <option value="evening">Atardecer</option>
+            </select>
+          </label>
+        </div>
         <details className="camera-help">
           <summary id="camera-help">Controles de la cámara</summary>
           <p>

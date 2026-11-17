@@ -62,10 +62,23 @@ export default function AvatarController({
     if (visual.current && (velocity.x || velocity.z))
       visual.current.rotation.y = Math.atan2(-velocity.x, -velocity.z);
   });
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const avatar = body.current;
     if (!avatar) return;
     const p = avatar.translation();
+    if (visual.current) {
+      const linvel = avatar.linvel();
+      const moving = Math.hypot(linvel.x, linvel.z) > 0.15;
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (moving && !reducedMotion) {
+        visual.current.position.y =
+          Math.abs(Math.sin(state.clock.elapsedTime * 11)) * 0.045;
+      } else {
+        visual.current.position.y *= 0.8;
+      }
+    }
     // Bounded observable coordinates also support diagnosis without exposing mutable globals.
     gl.domElement.dataset.avatarPosition = [p.x, p.y, p.z]
       .map((n) => n.toFixed(3))

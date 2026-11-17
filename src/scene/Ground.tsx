@@ -1,5 +1,6 @@
 import { BOUNDARIES } from "./physics";
-import { RoundedBox } from "@react-three/drei";
+import { Center, RoundedBox, Text3D } from "@react-three/drei";
+import helvetikerBold from "three/examples/fonts/helvetiker_bold.typeface.json";
 
 /** A local island and intersecting paths organize the four replaceable zones. */
 export default function Ground() {
@@ -52,10 +53,34 @@ export default function Ground() {
         <cylinderGeometry args={[0.9, 0.95, 0.15, 40]} />
         <meshStandardMaterial color="#7f9a7d" />
       </mesh>
-      <mesh position={[0, 0.1, 0]}>
+      <mesh position={[0, 0.1, 0]} receiveShadow>
         <cylinderGeometry args={[0.45, 0.45, 0.08, 32]} />
         <meshStandardMaterial color="#f7f0da" />
       </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]}>
+        <ringGeometry args={[0.96, 1.04, 48]} />
+        <meshStandardMaterial color="#b55e3d" roughness={0.6} />
+      </mesh>
+      <Center position={[0, 0.17, 0]}>
+        <Text3D
+          font={helvetikerBold as unknown as string}
+          size={0.26}
+          height={0.045}
+          bevelEnabled
+          bevelSize={0.01}
+          bevelThickness={0.012}
+          rotation={[-Math.PI / 2, 0, 0]}
+          castShadow
+          receiveShadow
+        >
+          KA
+          <meshStandardMaterial
+            color="#193b36"
+            metalness={0.22}
+            roughness={0.42}
+          />
+        </Text3D>
+      </Center>
     </group>
   );
 }

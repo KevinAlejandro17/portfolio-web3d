@@ -13,15 +13,18 @@ export default function SceneEnvironment({
       <Sky
         distance={4500}
         sunPosition={light.sunPosition}
-        turbidity={4}
-        rayleigh={0.35}
+        turbidity={light.turbidity}
+        rayleigh={light.rayleigh}
         mieCoefficient={0.004}
       />
       <fog attach="fog" args={[light.sky, 45, 100]} />
       <ambientLight intensity={light.ambient} />
-      <hemisphereLight args={["#f8f4e8", "#9bad91", light.hemisphere]} />
+      <hemisphereLight
+        args={[light.hemisphereSky, light.hemisphereGround, light.hemisphere]}
+      />
       <directionalLight
         position={light.sunPosition}
+        color={light.sunColor}
         intensity={light.sun}
         castShadow
         shadow-mapSize={[light.shadowSize, light.shadowSize]}
@@ -45,6 +48,27 @@ export default function SceneEnvironment({
         color="#bacded"
         intensity={light.accents}
         distance={9}
+        decay={2}
+      />
+      <pointLight
+        position={[-3.3, 3, 2.7]}
+        color="#e8b298"
+        intensity={light.accents}
+        distance={9}
+        decay={2}
+      />
+      <pointLight
+        position={[3.1, 3, 2.7]}
+        color="#edd38c"
+        intensity={light.accents}
+        distance={9}
+        decay={2}
+      />
+      <pointLight
+        position={[0, 1.4, 0]}
+        color="#fff4da"
+        intensity={light.plazaGlow}
+        distance={6}
         decay={2}
       />
       <mesh

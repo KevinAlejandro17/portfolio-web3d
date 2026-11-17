@@ -6,12 +6,14 @@ import ContentViews from "./ui/ContentViews";
 import { navigate, useRoute } from "./ui/routes";
 
 import type { CameraMode } from "./scene/input";
+import type { LightingPreset } from "./scene/lighting";
 
 const PortfolioCanvas = lazy(() => import("./scene/PortfolioCanvas"));
 
 export default function App() {
   const { view, section } = useRoute();
   const [mode, setMode] = useState<CameraMode>("orbit");
+  const [lighting, setLighting] = useState<LightingPreset>("daylight");
   const [resetVersion, setResetVersion] = useState(0);
   if (view === "bienvenida")
     return <Welcome onExplore={() => navigate("#exploracion")} />;
@@ -27,12 +29,18 @@ export default function App() {
             </div>
           }
         >
-          <PortfolioCanvas resetVersion={resetVersion} mode={mode} />
+          <PortfolioCanvas
+            resetVersion={resetVersion}
+            mode={mode}
+            preset={lighting}
+          />
         </Suspense>
       </SceneBoundary>
       <SceneOverlay
         mode={mode}
         onModeChange={setMode}
+        lighting={lighting}
+        onLightingChange={setLighting}
         onBack={() => navigate("#bienvenida")}
         onReset={() => setResetVersion((value) => value + 1)}
       />

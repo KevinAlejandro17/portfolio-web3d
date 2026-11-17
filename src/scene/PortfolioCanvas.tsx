@@ -12,6 +12,7 @@ import SceneCamera from "./SceneCamera";
 import SceneEnvironment from "./SceneEnvironment";
 import Ground from "./Ground";
 import type { CameraMode } from "./input";
+import type { LightingPreset } from "./lighting";
 const PhysicsWorld = lazy(() => import("./PhysicsWorld"));
 import SceneAssets, { clearFailedModels, preloadModels } from "./SceneAssets";
 import {
@@ -40,9 +41,11 @@ function hasWebGL2() {
 export default function PortfolioCanvas({
   resetVersion,
   mode,
+  preset = "daylight",
 }: {
   resetVersion: number;
   mode: CameraMode;
+  preset?: LightingPreset;
 }) {
   const labels = useRef<(HTMLAnchorElement | null)[]>([]);
   const [supported] = useState(hasWebGL2);
@@ -87,11 +90,12 @@ export default function PortfolioCanvas({
     <div
       className="canvas-container"
       ref={observeContext}
+      data-lighting-preset={preset}
       aria-label="Mundo 3D del portafolio"
     >
       <Canvas shadows dpr={[1, 1.5]} gl={{ antialias: true, alpha: false }}>
         <SceneCamera />
-        <SceneEnvironment />
+        <SceneEnvironment preset={preset} />
         <Ground />
         <Suspense fallback={null}>
           <PhysicsWorld mode={mode} resetVersion={resetVersion} />
