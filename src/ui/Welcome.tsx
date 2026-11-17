@@ -14,18 +14,26 @@ export default function Welcome({ onExplore }: { onExplore: () => void }) {
   }, []);
   return (
     <main className="welcome">
-      <header className="site-header">
-        <a className="brand" href="#inicio" aria-label="Kevin Abadia, inicio">
-          <span className="monogram">
-            ka
-            <Icon />
-          </span>
-          <span>
-            KEVIN
-            <br />
-            ABADIA
-          </span>
-        </a>
+      <header className="welcome-header">
+        <div className="welcome-header-top">
+          <a className="welcome-signature" href="#bienvenida" aria-label="Kevin Abadia, inicio" aria-current="page">
+            Kevin Abadia
+          </a>
+          <nav className="welcome-routes" aria-label="Forma de recorrer el portafolio">
+            <a href="#exploracion">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5M3 7l9 5v10" />
+              </svg>
+              Mundo 3D
+            </a>
+            <a href="#lista">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1" />
+              </svg>
+              Vista en lista
+            </a>
+          </nav>
+        </div>
         <SiteNavigation current="bienvenida" />
       </header>
       <section className="hero" aria-labelledby="welcome-title">
@@ -43,12 +51,14 @@ export default function Welcome({ onExplore }: { onExplore: () => void }) {
             pequeño mundo para explorar mi trabajo, mis habilidades y lo que
             viene.
           </p>
-          <button className="explore-button" onClick={onExplore}>
-            Explorar portafolio <Icon />
-          </button>
-          <a className="secondary-entry" href="#galeria">
-            Ir a proyectos
-          </a>
+          <div className="hero-actions">
+            <button className="explore-button" onClick={onExplore}>
+              Explorar portafolio <Icon />
+            </button>
+            <a className="secondary-entry" href="#galeria">
+              Ir a proyectos
+            </a>
+          </div>
           <p className="entry-note">A tu ritmo. Desde cualquier ángulo.</p>
         </div>
         <figure className="hero-art">
@@ -64,7 +74,7 @@ export default function Welcome({ onExplore }: { onExplore: () => void }) {
         aria-label="Las cuatro zonas del portafolio"
       >
         <p className="index-title">
-          UN MUNDO,
+          UN MUNDO,{" "}
           <br />
           CUATRO PARADAS.
         </p>

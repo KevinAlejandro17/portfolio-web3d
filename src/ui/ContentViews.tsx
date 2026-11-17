@@ -52,9 +52,11 @@ export default function ContentViews({
         </a>
         <SiteNavigation current={view} />
       </header>
-      <a className="back-link" href="#exploracion">
-        Volver al mundo
-      </a>
+      <div className="content-actions">
+        <a className="back-link" href="#exploracion">
+          Volver al mundo
+        </a>
+      </div>
       <h1 tabIndex={-1}>
         {view === "detalle"
           ? project
@@ -69,7 +71,7 @@ export default function ContentViews({
           </section>
           <section aria-label="Habilidades del portafolio">
             <h2>Habilidades en este proyecto</h2>
-            <p>
+            <p className="section-note">
               Estas tecnologías están verificadas en el repositorio; no
               representan niveles de dominio ni experiencia laboral acreditada.
             </p>
@@ -82,7 +84,11 @@ export default function ContentViews({
       {view === "contacto" && <Contact />}
       {view === "detalle" && (
         <>
-          <a href="#galeria">Volver a proyectos</a>
+          <div className="detail-top-nav">
+            <a className="back-link" href="#galeria">
+              Volver a proyectos
+            </a>
+          </div>
           {project ? (
             <ProjectDetail project={project} />
           ) : (

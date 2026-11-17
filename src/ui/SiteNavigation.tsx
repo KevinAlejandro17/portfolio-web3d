@@ -10,7 +10,7 @@ export default function SiteNavigation({ current }: { current?: View }) {
           ["contacto", "Contacto"],
           ["lista", "Vista en lista"],
         ] as const
-      ).map(([id, label]) => (
+      ).filter(([id]) => current !== "bienvenida" || id !== "lista").map(([id, label]) => (
         <a
           key={id}
           href={`#${id}`}

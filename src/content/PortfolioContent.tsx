@@ -1,5 +1,5 @@
 import ContactForm from "./ContactForm";
-import { Fragment } from "react";
+import Icon from "../ui/Icon";
 import {
   CHANNELS,
   PROFILE,
@@ -21,33 +21,37 @@ export function ExternalLink({
 }) {
   const safe = safeExternalUrl(url);
   return safe ? (
-    <a href={safe} target="_blank" rel="noopener noreferrer">
+    <a className="external-link" href={safe} target="_blank" rel="noopener noreferrer">
       {children} (nueva pestaña)
     </a>
   ) : (
-    <span>{children}: pendiente</span>
+    <span className="pending-channel">{children}: pendiente</span>
   );
 }
 export function Profile() {
   return (
-    <>
+    <div className="profile-block">
       <p>{PROFILE.introduction}</p>
       <p>{PROFILE.approach}</p>
-      <a href="#galeria">Conocer mi trabajo</a>
-      <p>
-        <button disabled>CV pendiente</button>
-      </p>
-    </>
+      <div className="profile-actions">
+        <a className="button-link" href="#galeria">
+          Conocer mi trabajo
+        </a>
+        <button className="button-secondary" disabled>
+          CV pendiente
+        </button>
+      </div>
+    </div>
   );
 }
 export function Skills() {
   return (
     <dl className="skills-list">
       {SKILLS.map((skill) => (
-        <Fragment key={skill.title}>
+        <div className="skill-item" key={skill.title}>
           <dt>{skill.title}</dt>
           <dd>{textOrPending(skill.description)}</dd>
-        </Fragment>
+        </div>
       ))}
     </dl>
   );
@@ -59,56 +63,70 @@ export function ProjectCard({ project }: { project: Project }) {
         {project.categories.includes("3d") ? "EXPERIENCIA 3D" : "INTERFAZ WEB"}
       </p>
       <h2>{projectTitle(project)}</h2>
-      <p>{textOrPending(project.description)}</p>
+      <p className="card-desc">{textOrPending(project.description)}</p>
       <Technologies project={project} />
-      <a href={projectHref(project.id)}>Ver proyecto</a>
+      <div className="card-actions">
+        <a className="card-link" href={projectHref(project.id)}>
+          Ver proyecto <Icon />
+        </a>
+      </div>
       <p className="content-note">{textOrPending(project.result)}</p>
     </article>
   );
 }
 export function Technologies({ project }: { project: Project }) {
-  return (
-    <p aria-label="Tecnologías">
-      {project.technologies?.length
-        ? project.technologies.join(" · ")
-        : "Tecnologías pendientes."}
-    </p>
+  return project.technologies?.length ? (
+    <ul className="tech-list" aria-label="Tecnologías">
+      {project.technologies.map((tech) => (
+        <li key={tech}>{tech}</li>
+      ))}
+    </ul>
+  ) : (
+    <p aria-label="Tecnologías">Tecnologías pendientes.</p>
   );
 }
 export function Projects() {
   return (
-    <>
+    <div className="project-grid">
       {PROJECTS.map((project) => (
         <ProjectCard key={project.id} project={project} />
       ))}
-    </>
+    </div>
   );
 }
 export function ProjectDetail({ project }: { project: Project }) {
   return (
-    <>
-      <p>{textOrPending(project.description)}</p>
-      {[
-        ["El contexto", project.context],
-        ["Participación", project.contribution],
-        ["Las decisiones", project.decisions],
-        ["Estado del proyecto", project.result],
-      ].map(([title, text]) => (
-        <section key={title}>
-          <h2>{title}</h2>
-          <p>{textOrPending(text)}</p>
-        </section>
-      ))}
-      <h2>Tecnologías</h2>
-      <Technologies project={project} />
-      <p>
-        <ExternalLink url={project.repository}>Ver repositorio</ExternalLink>
-      </p>
-      <p>
-        <ExternalLink url={project.demo}>Ver demo</ExternalLink>
-      </p>
-      <a href="#contacto">Conversar sobre este proyecto</a>
-    </>
+    <div className="detail-layout">
+      <div className="detail-main">
+        <p className="detail-lead">{textOrPending(project.description)}</p>
+        {[
+          ["El contexto", project.context],
+          ["Participación", project.contribution],
+          ["Las decisiones", project.decisions],
+          ["Estado del proyecto", project.result],
+        ].map(([title, text]) => (
+          <section className="detail-block" key={title}>
+            <h2>{title}</h2>
+            <p>{textOrPending(text)}</p>
+          </section>
+        ))}
+      </div>
+      <aside className="detail-meta">
+        <h2>Tecnologías</h2>
+        <Technologies project={project} />
+        <div className="detail-links">
+          <p>
+            <ExternalLink url={project.repository}>Ver repositorio</ExternalLink>
+          </p>
+          <p>
+            <ExternalLink url={project.demo}>Ver demo</ExternalLink>
+          </p>
+          <a className="button-link" href="#contacto">
+            Conversar sobre este proyecto
+          </a>
+        </div>
+      </aside>
+    </div>
   );
 }
 export function ContactChannels() {
@@ -128,10 +146,13 @@ export function ContactChannels() {
 }
 export function Contact() {
   return (
-    <>
-      <p>Puedes consultar mi trabajo y conectar desde mi perfil de GitHub.</p>
-      <ContactChannels />
+    <div className="contact-layout">
+      <div className="contact-info">
+        <h2>Canales directos</h2>
+        <p>Puedes consultar mi trabajo y conectar desde mi perfil de GitHub.</p>
+        <ContactChannels />
+      </div>
       <ContactForm />
-    </>
+    </div>
   );
 }
