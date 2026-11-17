@@ -4,6 +4,8 @@ export interface Zone {
   number: string;
   label: string;
   color: string;
+  /** One-line teaser shown on the guided tour card. */
+  tagline: string;
   position: [number, number, number];
 }
 
@@ -14,6 +16,7 @@ export const ZONES: readonly Zone[] = [
     number: "01",
     label: "Sobre mí",
     color: "#6a9e8d",
+    tagline: "Quién soy, cómo trabajo y qué me mueve a construir.",
     position: [-3.3, 0, -2.5],
   },
   {
@@ -21,6 +24,7 @@ export const ZONES: readonly Zone[] = [
     number: "02",
     label: "Proyectos",
     color: "#738fba",
+    tagline: "Una galería de proyectos con su contexto y resultados.",
     position: [3.1, 0, -2.5],
   },
   {
@@ -28,6 +32,7 @@ export const ZONES: readonly Zone[] = [
     number: "03",
     label: "Habilidades",
     color: "#d89477",
+    tagline: "Lenguajes y herramientas con los que doy forma a las ideas.",
     position: [-3.3, 0, 2.7],
   },
   {
@@ -35,6 +40,7 @@ export const ZONES: readonly Zone[] = [
     number: "04",
     label: "Contacto",
     color: "#d9ba71",
+    tagline: "Escríbeme y conversemos sobre tu próxima idea.",
     position: [3.1, 0, 2.7],
   },
 ];

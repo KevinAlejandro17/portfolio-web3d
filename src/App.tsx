@@ -4,6 +4,7 @@ import SceneOverlay from "./ui/SceneOverlay";
 import SceneBoundary from "./ui/SceneBoundary";
 import ContentViews from "./ui/ContentViews";
 import { navigate, useRoute } from "./ui/routes";
+import type { ZoneId } from "./scene/world";
 
 import type { CameraMode } from "./scene/input";
 import type { LightingPreset } from "./scene/lighting";
@@ -15,6 +16,9 @@ export default function App() {
   const [mode, setMode] = useState<CameraMode>("orbit");
   const [lighting, setLighting] = useState<LightingPreset>("daylight");
   const [resetVersion, setResetVersion] = useState(0);
+  const [focus, setFocus] = useState<ZoneId | null>(null);
+  // A fresh visit to the world always starts from the overview.
+  if (view !== "exploracion" && focus) setFocus(null);
   if (view === "bienvenida")
     return <Welcome onExplore={() => navigate("#exploracion")} />;
   if (view !== "exploracion")
@@ -33,6 +37,8 @@ export default function App() {
             resetVersion={resetVersion}
             mode={mode}
             preset={lighting}
+            focus={focus}
+            onFocus={setFocus}
           />
         </Suspense>
       </SceneBoundary>
@@ -42,7 +48,12 @@ export default function App() {
         lighting={lighting}
         onLightingChange={setLighting}
         onBack={() => navigate("#bienvenida")}
-        onReset={() => setResetVersion((value) => value + 1)}
+        focus={focus}
+        onFocus={setFocus}
+        onReset={() => {
+          setFocus(null);
+          setResetVersion((value) => value + 1);
+        }}
       />
     </main>
   );

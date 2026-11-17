@@ -164,3 +164,34 @@ test("all HTML destinations fit mobile and map positions remain discoverable", a
   );
   await page.screenshot({ path: "work/map-mobile.png", fullPage: true });
 });
+
+test("guided tour flies between stops, exits with Escape and enters a zone", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/#exploracion");
+  const about = page.locator("[data-zone=about]");
+  await expect(about).toBeVisible();
+  const overview = await about.getAttribute("style");
+  await page.getByRole("button", { name: /Iniciar recorrido/ }).click();
+  const tour = page.getByRole("group", { name: "Recorrido guiado" });
+  await expect(tour.getByRole("heading", { level: 2 })).toHaveText("Sobre mí");
+  await expect(about).toHaveClass(/is-active/);
+  await expect(page.getByRole("status")).toContainText("Parada 01 de 4");
+  await expect.poll(() => about.getAttribute("style")).not.toBe(overview);
+  await tour.getByRole("button", { name: "Parada siguiente" }).click();
+  await expect(tour.getByRole("heading", { level: 2 })).toHaveText("Proyectos");
+  await tour.getByRole("button", { name: "Parada anterior" }).click();
+  await tour.getByRole("button", { name: "Parada anterior" }).click();
+  await expect(tour.getByRole("heading", { level: 2 })).toHaveText("Contacto");
+  await page.locator("canvas").focus();
+  await page.keyboard.press("Escape");
+  await expect(tour.getByRole("heading")).toHaveCount(0);
+  await expect.poll(() => about.getAttribute("style")).toBe(overview);
+  await page.getByRole("button", { name: /Iniciar recorrido/ }).click();
+  await tour.getByRole("button", { name: "Ir a la parada 02: Proyectos" }).click();
+  await tour.getByRole("link", { name: "Entrar a Proyectos" }).click();
+  await expect(page).toHaveURL(/#galeria$/);
+  expect(errors).toEqual([]);
+});

@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import { Canvas } from "@react-three/fiber";
 import { SceneUnavailable } from "../ui/SceneBoundary";
@@ -24,7 +25,7 @@ import {
 import CameraControls from "./CameraControls";
 import ZoneLabelProjection from "./ZoneLabelProjection";
 import { PROJECTS, projectHref, projectTitle } from "../content/portfolio";
-import { ZONES } from "./world";
+import { ZONES, type ZoneId } from "./world";
 import { ZONE_DESTINATIONS } from "../ui/routes";
 
 function hasWebGL2() {
@@ -42,11 +43,18 @@ export default function PortfolioCanvas({
   resetVersion,
   mode,
   preset = "daylight",
+  focus,
+  onFocus,
 }: {
   resetVersion: number;
   mode: CameraMode;
   preset?: LightingPreset;
+  focus: ZoneId | null;
+  onFocus: (zone: ZoneId | null) => void;
 }) {
+  const [hovered, setHovered] = useState<ZoneId | null>(null);
+  const [arrived, setArrived] = useState(false);
+  const settle = useCallback(() => setArrived(true), []);
   const labels = useRef<(HTMLAnchorElement | null)[]>([]);
   const [supported] = useState(hasWebGL2);
   const [lost, setLost] = useState(false);
@@ -93,16 +101,34 @@ export default function PortfolioCanvas({
       data-lighting-preset={preset}
       aria-label="Mundo 3D del portafolio"
     >
-      <Canvas shadows dpr={[1, 1.5]} gl={{ antialias: true, alpha: false }}>
+      <Canvas
+        shadows
+        dpr={[1, 1.5]}
+        gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
+      >
         <SceneCamera />
         <SceneEnvironment preset={preset} />
         <Ground />
         <Suspense fallback={null}>
           <PhysicsWorld mode={mode} resetVersion={resetVersion} />
         </Suspense>
-        <SceneAssets key={assetVersion} report={report} />
-        {mode === "orbit" && <CameraControls resetVersion={resetVersion} />}
-        <ZoneLabelProjection labels={labels} />
+        <SceneAssets
+          key={assetVersion}
+          report={report}
+          focus={focus}
+          hovered={hovered}
+          onSelect={onFocus}
+          onHover={setHovered}
+        />
+        {mode === "orbit" && (
+          <CameraControls
+            resetVersion={resetVersion}
+            focus={focus}
+            onFocus={onFocus}
+            onSettled={settle}
+          />
+        )}
+        <ZoneLabelProjection labels={labels} visible={arrived} />
       </Canvas>
       <div
         className={`asset-feedback ${assetsReady ? "sr-only" : ""}`}
@@ -155,17 +181,26 @@ export default function PortfolioCanvas({
           </a>
         ))}
       </nav>
-      <div className="world-labels" aria-label="Zonas del mundo">
+      <div
+        className={`world-labels${arrived ? " is-ready" : ""}${focus ? " has-focus" : ""}`}
+        aria-label="Zonas del mundo"
+      >
         {ZONES.map((zone, index) => (
           <a
-            className="world-label"
+            className={`world-label${focus === zone.id ? " is-active" : ""}${hovered === zone.id ? " is-hovered" : ""}`}
             href={ZONE_DESTINATIONS[zone.id]}
             data-zone={zone.id}
             key={zone.id}
+            style={{ "--zone": zone.color } as CSSProperties}
+            onPointerEnter={() => setHovered(zone.id)}
+            onPointerLeave={() => setHovered(null)}
+            onFocus={() => setHovered(zone.id)}
+            onBlur={() => setHovered(null)}
             ref={(element) => {
               labels.current[index] = element;
             }}
           >
+            <i aria-hidden="true" />
             <span>{zone.number}</span>
             {zone.label}
           </a>
