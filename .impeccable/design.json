@@ -1,0 +1,255 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-17T18:13:25-05:00",
+  "title": "Design System: Kevin Abadia · Portafolio 3D",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Deep Forest Ink",
+        "canonical": "#193b36",
+        "tonalRamp": ["#0a1917", "#102a26", "#193b36", "#2d5548", "#466e56", "#6c8479", "#9fb0a2", "#e7ebdf"]
+      },
+      "primary-strong": {
+        "role": "primary",
+        "displayName": "Midnight Pine",
+        "canonical": "#102a26",
+        "tonalRamp": ["#071311", "#102a26", "#193b36", "#2d5548", "#466e56", "#6c8479", "#9fb0a2", "#e7ebdf"]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Canopy Hover",
+        "canonical": "#2d5548",
+        "tonalRamp": ["#102a26", "#193b36", "#2d5548", "#3f705f", "#5e8c7b", "#8bb0a2", "#bfd4cc", "#e7ebdf"]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Terracotta Clay",
+        "canonical": "#b55e3d",
+        "tonalRamp": ["#4d2112", "#75351e", "#983d2e", "#b55e3d", "#ca7959", "#d89477", "#eac0ad", "#f7e6de"]
+      },
+      "accent-deep": {
+        "role": "secondary",
+        "displayName": "Fired Ochre",
+        "canonical": "#983d2e",
+        "tonalRamp": ["#42160f", "#68261c", "#983d2e", "#b55e3d", "#cb7c6c", "#dfa397", "#efcbc4", "#f9ece9"]
+      },
+      "neutral-bg": {
+        "role": "neutral",
+        "displayName": "Warm Alabaster Paper",
+        "canonical": "#f3f0e8",
+        "tonalRamp": ["#3a3832", "#5a574e", "#7d796e", "#a29e91", "#c5c1b4", "#e0dcd0", "#f3f0e8", "#fdfcf7"]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Cream Vellum",
+        "canonical": "#faf8f1",
+        "tonalRamp": ["#3c3a33", "#5d5a50", "#827e72", "#a8a496", "#cbc7b9", "#e5e2d5", "#faf8f1", "#fffdf7"]
+      },
+      "surface-elevated": {
+        "role": "neutral",
+        "displayName": "Bright Parchment",
+        "canonical": "#fdfcf7",
+        "tonalRamp": ["#3d3c36", "#5f5e56", "#858379", "#aba99f", "#cfcdc3", "#e8e6dc", "#faf8f1", "#fdfcf7"]
+      },
+      "surface-tint": {
+        "role": "neutral",
+        "displayName": "Sage Mist",
+        "canonical": "#e7ebdf",
+        "tonalRamp": ["#283024", "#404b3b", "#5c6a56", "#7b8a75", "#9dab98", "#c2ccc0", "#e7ebdf", "#f4f6f0"]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Lichen Slate",
+        "canonical": "#465a4f",
+        "tonalRamp": ["#19221d", "#2c3a32", "#465a4f", "#5e7468", "#7b9184", "#9eb0a6", "#c7d3cc", "#e7edea"]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Botanical Rule",
+        "canonical": "#c7cfc2",
+        "tonalRamp": ["#2c3329", "#464f42", "#636e5e", "#838e7e", "#a4af9f", "#c7cfc2", "#dfe5db", "#f2f5f0"]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Herbarium Border",
+        "canonical": "#9fb0a2",
+        "tonalRamp": ["#212b23", "#364439", "#4f6153", "#6b7e6f", "#879b8b", "#9fb0a2", "#c7d3c9", "#e9efea"]
+      },
+      "zone-about": {
+        "role": "tertiary",
+        "displayName": "Zone 01 · Sage Verdigris",
+        "canonical": "#6a9e8d",
+        "tonalRamp": ["#1b312a", "#2d5146", "#427364", "#588b7b", "#6a9e8d", "#8fb8aa", "#b8d3ca", "#e4f0ec"]
+      },
+      "zone-projects": {
+        "role": "tertiary",
+        "displayName": "Zone 02 · Slate Cobalt",
+        "canonical": "#738fba",
+        "tonalRamp": ["#1d293a", "#304461", "#46628a", "#5d7ba6", "#738fba", "#96add0", "#becce3", "#e7edf6"]
+      },
+      "zone-skills": {
+        "role": "tertiary",
+        "displayName": "Zone 03 · Warm Terracotta",
+        "canonical": "#d89477",
+        "tonalRamp": ["#452518", "#6b3c28", "#94563b", "#ba7456", "#d89477", "#e3ae97", "#efd0c2", "#f9ece6"]
+      },
+      "zone-contact": {
+        "role": "tertiary",
+        "displayName": "Zone 04 · Ochre Gold",
+        "canonical": "#d9ba71",
+        "tonalRamp": ["#453714", "#6b5723", "#947a35", "#b8994f", "#d9ba71", "#e4cb90", "#efe0ba", "#faf4e5"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Titular principal de portada (Welcome), con palabras clave en serif cursiva."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Títulos h1 de páginas interiores y vistas de contenido."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Encabezados h2 de tarjetas de proyecto y secciones."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Párrafos descriptivos y narrativa de proyectos."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Eyebrows con filete horizontal, pies de figura (FIG. 01) e índices de zona."
+      },
+      "editorial-italic": {
+        "displayName": "Editorial Italic",
+        "purpose": "Firma superior y énfasis editorial en cursiva Georgia."
+      }
+    },
+    "shadows": [
+      {
+        "name": "soft-ambient",
+        "value": "0 10px 28px -10px rgba(25, 59, 54, 0.14), 0 2px 6px -1px rgba(25, 59, 54, 0.06)",
+        "purpose": "Botones primarios, paneles HUD y bloques de metadatos."
+      },
+      {
+        "name": "card-rest",
+        "value": "0 12px 32px -14px rgba(25, 59, 54, 0.16)",
+        "purpose": "Tarjetas de proyectos y contenedor del formulario de contacto."
+      },
+      {
+        "name": "glass-hud",
+        "value": "0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 18px 40px -22px rgba(25, 59, 54, 0.45)",
+        "purpose": "Controles flotantes sobre la escena 3D."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Transición estándar de botones, tarjetas y entradas en páginas editoriales."
+      },
+      {
+        "name": "ease-out-hud",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Transición suave en etiquetas flotantes, botones HUD y tarjeta de tour guiado."
+      }
+    ],
+    "breakpoints": [
+      { "name": "tablet-wide", "value": "1050px" },
+      { "name": "tablet", "value": "820px" },
+      { "name": "mobile", "value": "750px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal del hero y enlaces destacados hacia el mundo 3D o secciones clave.",
+      "html": "<button class=\"ds-btn-primary\">Explorar portafolio <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M5 12h14M13 5l7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-primary { background: var(--ink, #193b36); border: 1px solid var(--ink, #193b36); border-radius: var(--radius-sm, 8px); color: #fffdf5; display: inline-flex; align-items: center; gap: 20px; min-height: 52px; padding: 14px 22px; font-family: var(--font-sans, \"Segoe UI\", system-ui, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 10px 28px -10px rgba(25, 59, 54, 0.14), 0 2px 6px -1px rgba(25, 59, 54, 0.06); transition: background-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:hover { background: var(--forest-hover, #2d5548); transform: translateY(-2px); box-shadow: 0 14px 30px -10px rgba(25, 59, 54, 0.28); } .ds-btn-primary:focus-visible { outline: 3px solid var(--accent, #b55e3d); outline-offset: 4px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acción alternativa sobre papel vellum para ir a proyectos o acciones secundarias.",
+      "html": "<a class=\"ds-btn-secondary\" href=\"#galeria\">Ir a proyectos</a>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; min-height: 52px; padding: 14px 20px; font-family: var(--font-sans, \"Segoe UI\", system-ui, sans-serif); font-size: 14px; font-weight: 550; text-decoration: none; color: var(--ink, #193b36); border: 1px solid var(--line-strong, #9fb0a2); border-radius: var(--radius-sm, 8px); background: var(--surface, #faf8f1); transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-secondary:hover { background: var(--surface-tint, #e7ebdf); border-color: var(--ink, #193b36); } .ds-btn-secondary:focus-visible { outline: 3px solid var(--accent, #b55e3d); outline-offset: 4px; }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Botón píldora para filtrar la galería de proyectos con estado activo invertido.",
+      "html": "<div class=\"ds-chip-row\"><button class=\"ds-chip\" aria-pressed=\"true\">Todos</button><button class=\"ds-chip\" aria-pressed=\"false\">WebGL</button></div>",
+      "css": ".ds-chip-row { display: flex; gap: 10px; flex-wrap: wrap; } .ds-chip { background: var(--surface, #faf8f1); color: var(--ink, #193b36); min-height: 42px; padding: 9px 16px; border: 1px solid var(--line-strong, #9fb0a2); border-radius: 999px; font-family: var(--font-sans, \"Segoe UI\", system-ui, sans-serif); font-size: 13px; font-weight: 550; cursor: pointer; transition: background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s cubic-bezier(0.16, 1, 0.3, 1); } .ds-chip:hover { border-color: var(--ink, #193b36); } .ds-chip[aria-pressed=\"true\"] { background: var(--ink, #193b36); border-color: var(--ink, #193b36); color: #fffdf5; } .ds-chip:focus-visible { outline: 3px solid var(--accent, #b55e3d); outline-offset: 4px; }"
+    },
+    {
+      "name": "Project Card",
+      "kind": "card",
+      "refersTo": "card-elevated",
+      "description": "Tarjeta elevada de proyecto sobre pergamino claro con etiqueta monoespaciada y chips de stack.",
+      "html": "<article class=\"ds-card\"><p class=\"ds-card-eyebrow\">01 · EN DESARROLLO</p><h3 class=\"ds-card-title\">Portafolio espacial</h3><p class=\"ds-card-desc\">Un espacio 3D navegable apoyado por una capa HTML accesible.</p><ul class=\"ds-card-tags\"><li>React 19</li><li>Three.js</li></ul></article>",
+      "css": ".ds-card { padding: 24px; background: var(--surface-elevated, #fdfcf7); border: 1px solid var(--line, #c7cfc2); border-radius: var(--radius-md, 12px); box-shadow: 0 12px 32px -14px rgba(25, 59, 54, 0.16); display: flex; flex-direction: column; gap: 12px; color: var(--ink, #193b36); font-family: var(--font-sans, \"Segoe UI\", system-ui, sans-serif); transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1); } .ds-card:hover { transform: translateY(-2px); border-color: var(--line-strong, #9fb0a2); } .ds-card-eyebrow { margin: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; letter-spacing: 0.14em; color: var(--muted, #465a4f); } .ds-card-title { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink-strong, #102a26); } .ds-card-desc { margin: 0; font-size: 15px; line-height: 1.65; color: var(--muted, #465a4f); } .ds-card-tags { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 4px 0 0; } .ds-card-tags li { padding: 4px 10px; background: var(--surface-tint, #e7ebdf); border: 1px solid rgba(25, 59, 54, 0.12); border-radius: 999px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; color: var(--ink, #193b36); }"
+    },
+    {
+      "name": "Text Input Field",
+      "kind": "input",
+      "description": "Campo de texto del formulario de contacto con foco terracota y borde herbario.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-email\">Correo</label><input id=\"ds-email\" class=\"ds-input\" type=\"email\" placeholder=\"nombre@ejemplo.com\" /></div>",
+      "css": ".ds-field { font-family: var(--font-sans, \"Segoe UI\", system-ui, sans-serif); color: var(--ink, #193b36); } .ds-field-label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; } .ds-input { width: 100%; border: 1px solid var(--line-strong, #9fb0a2); border-radius: var(--radius-sm, 8px); padding: 12px 14px; font: inherit; color: var(--ink-strong, #102a26); background: #fffdf7; caret-color: var(--ink, #193b36); transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1); } .ds-input:focus-visible { outline: 3px solid var(--accent, #b55e3d); outline-offset: 4px; }"
+    },
+    {
+      "name": "World Label Pill",
+      "kind": "custom",
+      "description": "Etiqueta flotante sobre la escena 3D con indicador cromático de zona y numeración tabular.",
+      "html": "<a class=\"ds-world-label\" href=\"#sobre-mi\"><i></i><span>01</span> Sobre mí</a>",
+      "css": ".ds-world-label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 6px 13px 6px 8px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.75); background: rgba(251, 249, 242, 0.9); color: var(--ink, #193b36); text-decoration: none; font-family: var(--font-sans, \"Segoe UI\", system-ui, sans-serif); font-size: 12px; font-weight: 600; letter-spacing: -0.1px; box-shadow: 0 10px 24px -14px rgba(25, 59, 54, 0.6); transition: background 0.2s, border-color 0.2s, box-shadow 0.25s; } .ds-world-label i { width: 18px; height: 18px; border-radius: 50%; background: #6a9e8d; box-shadow: 0 0 0 3px rgba(106, 158, 141, 0.25), inset 0 -2px 4px rgba(0, 0, 0, 0.12); flex-shrink: 0; } .ds-world-label span { font: 600 9px/1 ui-monospace, monospace; color: #5b705a; letter-spacing: 0.5px; } .ds-world-label:hover { background: #ffffff; border-color: #6a9e8d; } .ds-world-label:focus-visible { outline: 3px solid var(--accent, #b55e3d); outline-offset: 4px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "El Atlas Cartográfico",
+    "overview": "El sistema visual trata el portafolio como un cuaderno de arquitectura y cartografía botánica donde una maqueta tridimensional convive con una edición impresa sobre papel cálido. La lectura nunca compite con el espectáculo: el usuario percibe primero claridad editorial, jerarquía serena y rigor técnico, mientras que el mundo 3D aparece como una extensión táctil e ilustrada del mismo universo material.\n\nLa interfaz combina superficies de papel alabastro y pergamino con tinta pino profundo, filetes herbarios de 1px y numeración técnica en monoespaciada (01–04, FIG. 01). En la vista de exploración 3D, los paneles flotan como cristal esmerilado cálido (backdrop-filter: blur(14px)) sin perder la calidez mineral del papel. Se rechazan explícitamente los fondos oscuros neón genéricos de portafolios tech y el cromo saturado que oculta el contenido.",
+    "keyCharacteristics": [
+      "Papel cálido en capas (#f3f0e8 a #fdfcf7) frente a tinta bosque profunda (#193b36).",
+      "Contraste tipográfico entre sans geométrica limpia, acentos en serif cursiva editorial y metadatos cartográficos en monoespaciada.",
+      "Navegación dual accesible: cada destino 3D tiene su equivalente HTML directo con foco visible de alto contraste.",
+      "HUD espacial en vidrio cálido translúcido con identificadores cromáticos por zona."
+    ],
+    "rules": [
+      {
+        "name": "The Paper-And-Pine Rule",
+        "body": "La tinta pino (#193b36) sobre papel cálido (#f3f0e8 / #fdfcf7) domina al menos el 85% de cualquier vista HTML; nunca se usa negro puro (#000000) ni blanco frío (#ffffff) como fondo de página.",
+        "section": "colors"
+      },
+      {
+        "name": "The Focus Beacon Rule",
+        "body": "El acento terracota (#b55e3d) se reserva como señal de foco (3px solid con outline-offset: 4px) y micro-indicadores de acción, nunca para rellenar grandes bloques de fondo.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cartographic Index Rule",
+        "body": "Todo listado estructural o tarjeta de zona se acompaña de numeración monoespaciada tabular (01–04) y etiquetas en mayúsculas con espaciado amplio (0.1em+).",
+        "section": "typography"
+      },
+      {
+        "name": "The Pine-Tinted Shadow Rule",
+        "body": "Toda sombra proyectada usa exclusivamente rgba(25, 59, 54, ...) y se acompaña siempre de un borde explícito de 1px; jamás se usan sombras negras puras ni tarjetas flotantes sin contorno.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do mantener los tokens de papel cálido (--bg, --surface, --surface-elevated) y tinta pino (--ink, --ink-strong) como base cromática de toda variante editorial.",
+      "Do preservar áreas clicables de al menos 44px de altura y el anillo :focus-visible terracota (3px solid var(--accent)).",
+      "Do acompañar las secciones, figuras y zonas con etiquetas en --font-mono en mayúsculas y numeración tabular (01–04)."
+    ],
+    "donts": [
+      "Don't introducir proyectos, clientes, métricas o testimonios ficticios; mostrar únicamente evidencia real verificada o marcar como pendiente lo que aún no está publicado.",
+      "Don't bloquear el acceso al contenido detrás de WebGL; toda vista o variante debe funcionar en el flujo HTML accesible.",
+      "Don't reemplazar la paleta botánica y cartográfica por gradientes neón, modo oscuro cyberpunk o grises fríos genéricos."
+    ]
+  }
+}
