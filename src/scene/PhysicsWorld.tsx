@@ -4,7 +4,13 @@ import {
   CuboidCollider,
   CylinderCollider,
 } from "@react-three/rapier";
-import { BOUNDARIES, FLOOR, GRAVITY, OBSTACLES } from "./physics";
+import {
+  BOUNDARIES,
+  FLOOR,
+  GRAVITY,
+  OBSTACLES,
+  PLAZA_COLLIDER,
+} from "./physics";
 
 import AvatarController from "./AvatarController";
 import type { CameraMode } from "./input";
@@ -26,7 +32,10 @@ export default function PhysicsWorld({
             args={obstacle.half}
           />
         ))}
-        <CylinderCollider args={[0.15, 0.96]} position={[0, 0, 0]} />
+        <CylinderCollider
+          args={[...PLAZA_COLLIDER.args]}
+          position={[...PLAZA_COLLIDER.position]}
+        />
       </RigidBody>
       <AvatarController mode={mode} resetVersion={resetVersion} />
     </Physics>

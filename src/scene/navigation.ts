@@ -8,15 +8,15 @@ export interface CameraLimits {
   maxPolar: number;
 }
 export const LIMITS = {
-  minDistance: 16,
-  maxDistance: 38,
+  minDistance: 22,
+  maxDistance: 68,
   minPolar: 0.35,
   maxPolar: 1.2,
 } as const satisfies CameraLimits;
 /** A focused stop lets the visitor come closer, with the same tilt bounds. */
 export const FOCUS_LIMITS = {
   ...LIMITS,
-  minDistance: 6,
+  minDistance: 8,
 } as const satisfies CameraLimits;
 export const CAMERA_KEYS = [
   "ArrowLeft",
@@ -33,7 +33,7 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
 export function initialCameraPosition(portrait: boolean) {
-  return new Vector3(...INITIAL_CAMERA).multiplyScalar(portrait ? 1.65 : 1);
+  return new Vector3(...INITIAL_CAMERA).multiplyScalar(portrait ? 1.7 : 1);
 }
 export const overviewTarget = () => new Vector3(...CAMERA_TARGET);
 
@@ -45,21 +45,20 @@ export function introCameraPosition(portrait: boolean) {
   );
   orbit.theta -= 1.1;
   orbit.phi = clamp(orbit.phi - 0.45, LIMITS.minPolar, LIMITS.maxPolar);
-  orbit.radius = Math.min(orbit.radius * 1.3, LIMITS.maxDistance);
+  orbit.radius = Math.min(orbit.radius * 1.25, LIMITS.maxDistance);
   return new Vector3().setFromSpherical(orbit).add(target);
 }
 
-/** Close, slightly angled framing of one stop; the side tilt follows its column. */
+/** Close, slightly angled framing of one stop; frames the full 7.2 × 6.2 pavilion. */
 export function zoneView(id: ZoneId, portrait: boolean) {
   const zone = ZONES.find((item) => item.id === id)!;
-  // Aim a little below and in front of the model so it sits in the upper
-  // part of the frame, clear of the tour card along the bottom edge.
-  const target = new Vector3(zone.position[0], 0.3, zone.position[2] + 0.9);
+  // Aim slightly above the deck and forward so the full pavilion clears the bottom tour card.
+  const target = new Vector3(zone.position[0], 0.85, zone.position[2] + 0.6);
   const orbit = new Spherical(
-    portrait ? 15 : 11.5,
-    0.9,
+    portrait ? 18 : 13.5,
+    0.92,
     // Northern stops swing wider so the southern stops don't block the view.
-    Math.sign(zone.position[0]) * (zone.position[2] < 0 ? 0.75 : 0.45),
+    Math.sign(zone.position[0]) * (zone.position[2] < 0 ? 0.68 : 0.45),
   );
   return {
     target,

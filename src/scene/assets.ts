@@ -33,6 +33,12 @@ export const ASSETS = [
 export type AssetId = (typeof ASSETS)[number]["id"];
 export type AssetState = "pending" | "ready" | "failed";
 export const MATCAP_URL = "/assets/textures/copper-matcap.png";
+export const CLOUD_TEXTURE_URL = "/assets/textures/cloud.png";
+export const PROJECT_PREVIEW_URL = "/assets/textures/project-preview.png";
+export const PORTAL_EMBLEM_URL = "/assets/icons/portal-emblem.svg";
+export const FONT_3D_URL = "/fonts/droid-sans-bold.typeface.json";
+export const FONT_SDF_URL = "/fonts/ibm-plex-sans-500.woff";
+export const FONT_SDF_BOLD_URL = "/fonts/ibm-plex-sans-600.woff";
 export const initialAssetStates = (): Record<AssetId, AssetState> => ({
   avatar: "pending",
   gallery: "pending",

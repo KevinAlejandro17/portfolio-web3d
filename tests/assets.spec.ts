@@ -17,7 +17,15 @@ test("models are lazy, local, reusable and ready with no browser errors", async 
   await expect(
     page.getByText("El mundo está listo.", { exact: true }),
   ).toBeAttached();
+  await expect(page.locator("[data-loading-progress]")).toHaveAttribute(
+    "data-loading-progress",
+    "100",
+  );
   expect(requests.filter((url) => url.endsWith(".glb"))).toHaveLength(4);
+  expect(requests.some((url) => url.includes("/assets/textures/cloud.png"))).toBe(true);
+  expect(requests.some((url) => url.includes("/assets/textures/project-preview.png"))).toBe(true);
+  expect(requests.some((url) => url.includes("/assets/icons/portal-emblem.svg"))).toBe(true);
+  expect(requests.some((url) => url.includes("/fonts/droid-sans-bold.typeface.json"))).toBe(true);
   expect([...new Set(requests.map((url) => new URL(url).origin))]).toEqual([
     "http://127.0.0.1:4173",
   ]);

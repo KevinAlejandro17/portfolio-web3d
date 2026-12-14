@@ -1,0 +1,178 @@
+# Brechas del Portafolio 3D frente al Curso «Diseño Experiencias Web 3D 2026-2»
+
+- **Playlist de referencia:** [Diseño Experiencias Web 3D 2026-2](https://www.youtube.com/playlist?list=PLFpYgZGTe5og) (Sesiones 1 a 12; 10 videos publicados).
+- **Stack actual del repositorio (`package.json`):** React `^19.2.0`, Vite `^7.1.9`, TypeScript `~5.9.3`, Three.js `^0.180.0`, `@react-three/fiber` `^9.4.0`, `@react-three/drei` `^10.7.6`, `@react-three/rapier` `^2.2.0`, Playwright `^1.64.1`.
+- **Fecha de análisis:** 2026-12-11.
+
+## Resumen ejecutivo
+
+La base técnica del portafolio es sólida en arquitectura React + TypeScript + R3F, accesibilidad HTML paralela (`#lista`, rutas hash), control orbital acotado (`CameraControls.tsx`), carga diferida con `Suspense` (`PortfolioCanvas.tsx`) y un primer nivel de físicas con Rapier (`PhysicsWorld.tsx`, `AvatarController.tsx`).
+
+Sin embargo, al contrastar el repositorio contra las **10 clases de la playlist**, existen brechas importantes respecto a las prácticas, técnicas, herramientas y librerías evaluables en el curso, especialmente en:
+
+1. **Sesión 6 (HTML 3D, Texto 2D SDF, Texto 3D, `<Float>`, `<Loader>`/`useProgress` y Multimedia 3D):** casi todo está pendiente, y el archivo `src/scene/InteractiveDestination.tsx` (que usa `<Html>`) junto con `src/scene/useInteraction.ts` quedaron como código muerto sin importar.
+2. **Sesiones 10 y 12 (Blender real, Topología en quads, Pintura 3D, Doble UV y Baking en Cycles):** los 4 activos GLB actuales (`avatar.glb`, `gallery.glb`, `skills.glb`, `contact.glb`) provienen de primitivas procedurales generadas por `scripts/export-assets.py`, sin modelado en quads, pintura 3D, doble canal UV ni baking de iluminación/materiales en Cycles, y sin compresión Draco.
+3. **Sesiones 5 y 8–9 (Animaciones esqueléticas y Mecánicas de navegación):** el avatar no tiene esqueleto ni animaciones (`useAnimations`), y la tercera persona actual usa cámara fija al norte sin rotación relativa a cámara, salto, sprint, evitación de colisión de cámara ni joystick táctil (`ecctrl`).
+4. **Sesiones 3, 4 y 7 (PBR completo, Iluminación/Staging IBL y Físicas interactivas):** faltan mapas PBR reales en el escenario (`Ground.tsx`), `<Environment>` / `<Sky>` / `<Stars>` / `spotLight` / `useHelper`, sensores de colisión (`sensor` + `onIntersectionEnter`) e interacciones físicas dinámicas.
+
+---
+
+## Tabla resumen por sesión (S1 a S12)
+
+| Sesión | Temas vistos en clase | Estado actual | Brecha principal / Archivos relacionados |
+| --- | --- | --- | --- |
+| **S1** | Fundamentos Web 3D, Escena, Cámara, Renderizador, WebGPU/TSL, arquitectura modular y ecosistema R3F | **Cubierto** | Falta soporte/fallback WebGPU, shaders TSL y librerías recomendadas (`zustand`, `leva`, `@react-three/postprocessing`, `@react-spring/three`). Ver `src/scene/PortfolioCanvas.tsx`, `package.json`. |
+| **S2** | Geometrías, Materiales básicos, Modelos GLB, `gltfjsx`, Controles de cámara | **Parcial** | Faltan componentes generados con `gltfjsx` (`<primitive>` en `src/scene/SceneAssets.tsx`), otros materiales/controles (`CameraControls` de Drei, `ScrollControls`/`PresentationControls`). |
+| **S3** | Matcaps, Texturas y Materiales PBR (`useTexture`, `RepeatWrapping`, `displacementMap`, `DoubleSide`, 512px–1K) | **Parcial** | `src/scene/Ground.tsx` solo usa colores planos; `scripts/export-assets.py` genera mapas procedurales de `64×64`; falta `displacementMap`, `RepeatWrapping`, `useMatcapTexture` y `DoubleSide`. |
+| **S4** | Iluminación (`spotLight`, `rectAreaLight`), Sombras (`ContactShadows`, `BakeShadows`), `useHelper`, `<Environment>`, `<Sky>`, `<Stars>` | **Parcial** | `src/scene/SceneEnvironment.tsx` y `src/scene/lighting.ts` no incluyen `<Environment>` (IBL/HDRI), `<Sky>`, `<Stars>`, `spotLight`, `rectAreaLight`, `useHelper`, `<ContactShadows>` ni `<BakeShadows>`. |
+| **S5** | Eventos de Mouse (`onPointerMissed`, `onDoubleClick`, `onContextMenu`), Teclado (`KeyboardControls`) y Animaciones (`useAnimations`, `zustand`) | **Parcial** | `scripts/export-assets.py` prohíbe `skins` y `animations`; el avatar en `src/scene/AvatarController.tsx` no usa `useAnimations`; teclado manual en `src/scene/input.ts`; faltan `onPointerMissed` y `zustand`. |
+| **S6** | HTML 3D (`<Html>`), Texto 2D (`<Text>`), Texto 3D (`<Text3D>` + `<Center>`), `<Svg>`, `<Image>`, `<Float>`, `<Cloud>`, `<Loader>`/`useProgress`, Multimedia 3D | **Parcial** | Fase 1.1 completada: `<Html>` integrado en `src/scene/InteractiveDestination.tsx`, `useInteraction.ts` activo, `<Text>` SDF, `<Text3D>` + `<Center>`, `<Svg>`, `<Image>`, `<Float>`, `<Cloud>`/`<Clouds>` con activos locales en `public/` y progreso real con `useProgress` en `src/scene/PortfolioCanvas.tsx`. Resta Multimedia 3D (`<PositionalAudio>`, `useVideoTexture`) en Fase 2. |
+| **S7** | Físicas con `@react-three/rapier` (`RigidBody`, colliders, `sensor`, `onCollisionEnter`/`onIntersectionEnter`, fuerzas/impulsos, `debug`) | **Parcial** | `src/scene/PhysicsWorld.tsx` y `src/scene/AvatarController.tsx` implementan cuerpo fijo y cápsula con CCD, pero faltan `sensor` por zona, eventos de colisión/intersección, cuerpos dinámicos con `applyImpulse`/`addForce`, `kinematicPosition`/`kinematicVelocity`, `joints` y `<Physics debug />`. |
+| **S8–9** | Mecánicas de navegación (`ecctrl`, `CameraControls`, salto, sprint, joystick) e Intro a Blender (exportación GLB con Draco, `r3f-perf`, `leva`) | **Parcial** | Tercera persona en `src/scene/AvatarController.tsx` mira fija al norte sin salto, sprint, colisión de cámara ni joystick; sin `ecctrl`, `r3f-perf` ni `leva`; `public/assets/manifest.json` y `src/scene/SceneAssets.tsx` tienen Draco desactivado. |
+| **S10** | Modelado 3D en quads, Modificadores, Texturas PBR, Pintura 3D (`Texture Paint`), Normales (`Face Orientation`) | **Pendiente** | Los 4 GLB actuales en `scripts/export-assets.py` son cajas/esferas/torus por código Python sin modelado orgánico/arquitectónico en quads, sin `Texture Paint` ni mapas PBR 512px–1K reales. |
+| **S12** | UV Wrapping (doble mapa UV sin solapamientos), Topología/Retopología (`Remesh` Voxel/`Quadriflow`) y Baking en Cycles | **Pendiente** | No hay retopología, ni segundo canal UV (`Bake`), ni texturas horneadas en Cycles con exportación de GLB sin materiales. |
+
+---
+
+## Hallazgos detallados por categoría
+
+### 1. HTML 3D, Texto 2D (SDF), Texto 3D, Carga y Multimedia 3D *(Sesión 6 y Sesión 1)*
+
+- **Código muerto con `<Html>` de Drei:** `src/scene/InteractiveDestination.tsx` (que implementa `<Html>` de `@react-three/drei` con tarjeta flotante al hacer hover) y `src/scene/useInteraction.ts` no están importados en ningún módulo de `src/`. En su lugar, `src/scene/PortfolioCanvas.tsx` y `src/scene/ZoneLabelProjection.tsx` proyectan enlaces HTML manualmente fuera del `<Canvas>` mediante `vector.project(camera)`. Faltan elementos `<Html>` integrados realmente en el espacio 3D (`transform`, `distanceFactor`, `occlude`).
+- **Ausencia de `<Text>` (2D SDF):** no existe señalización tipográfica nítida en la escena mediante `<Text>` de Drei con fuentes `.ttf`/`.woff` locales en `public/`.
+- **Ausencia de `<Text3D>` + `<Center>`:** los letreros actuales (`KA` en el avatar y `PORTFOLIO` en la galería) se generan como malla fija dentro de `scripts/export-assets.py` en lugar de usar `<Text3D>` con fuente `typeface.json` (`bevelEnabled`, `bevelThickness`, `height`) centrada con `<Center>`.
+- **Ausencia de `<Svg>` e `<Image>` de Drei:** útiles para mostrar íconos vectoriales o previsualizaciones/capturas reales de los proyectos sobre los stands de `gallery` dentro del mundo 3D.
+- **Ausencia de `<Float>` y `<Cloud>` de Drei:** la flotación del avatar/escultura se calcula manualmente con `Math.sin` en `src/scene/SceneAssets.tsx`, y las nubes en `src/scene/SceneEnvironment.tsx` son grupos manuales de `IcosahedronGeometry` en vez de usar `<Cloud>`/`<Clouds>`.
+- **Falta pantalla de progreso real (`<Loader>` / `useProgress`):** `src/App.tsx` muestra un fallback estático (`Preparando tu espacio…`) y `src/scene/PortfolioCanvas.tsx` muestra solo texto `Cargando detalles del mundo…` sin porcentaje ni barra de progreso real de activos.
+- **Falta Multimedia 3D (temario del proyecto desde Sesión 1):** no hay `<PositionalAudio>` (sonido ambiental o feedback espacial con botón de silencio) ni `useVideoTexture` (para reproducir demos en las pantallas de la galería 3D).
+
+### 2. Blender real: Modelado en Quads, Topología, Pintura 3D, UVs, Baking y Draco *(Sesiones 2, 8–9, 10 y 12)*
+
+- **Modelado procedural por script vs. flujo real en Blender (`scripts/export-assets.py`):** los 4 GLB (`avatar.glb`, `gallery.glb`, `skills.glb`, `contact.glb`) se construyen programáticamente con cubos, esferas y un torus. Falta modelado trabajado en Blender con topología limpia en **quads**, uso de modificadores (`Mirror`, `Subdivision Surface`, `Array`, `Boolean`), revisión de normales (`Overlays > Face Orientation`) y limpieza de malla (`Delete Loose`, `Merge by Distance`).
+- **Pintura 3D (`Texture Paint`) ausente:** no hay texturas pintadas a mano sobre mapas UV en `Texture Paint` ni limpieza de texturas sobre modelos importados.
+- **Sin Retopología / UV Wrapping / Baking en Cycles *(Sesión 12)*:**
+  - Falta flujo de retopología (`Remesh` `Voxel` / `Quadriflow` para llevar mallas densas o esculpidas a quads optimizados).
+  - Falta estrategia de **doble mapa UV** (`UV Maps` con canal `Bake` activo sin solapamientos usando `Smart UV Project` / `Lightmap Pack`, evitando `Cube Projection`).
+  - Falta el horneado en **Cycles** (nodos `Image Texture` sin conectar y seleccionados en cada material, pruebas a `256` samples, horneado final a `2048×2048` o `4096×4096`, guardado externo en PNG y exportación del GLB sin materiales para aplicarlo como textura única en R3F).
+- **Sin compresión Draco en GLB *(Sesión 8–9)*:** `scripts/export-assets.py` exporta sin compresión, `public/assets/manifest.json` registra `"compression": "none"` en los 4 activos, y `src/scene/SceneAssets.tsx` pasa `useGLTF(asset.url, false, true)` deshabilitando Draco explícitamente.
+- **No se usa `gltfjsx` (`gltf.pmnd.rs`) *(Sesiones 2, 4 y 6)*:** `src/scene/SceneAssets.tsx` monta cada modelo con `<primitive object={instance} />` en bloque, lo que impide controlar o animar sub-mallas concretas de forma declarativa en JSX (salvo recorriendo nodos manualmente en `MatcapModel`).
+
+### 3. Texturas PBR completas y Materiales en R3F *(Sesiones 2, 3 y 4)*
+
+- **Escenario sin mapas PBR (`src/scene/Ground.tsx`):** el suelo de la isla, caminos (`Walkways`), plaza, portal (`Gate`), árboles y rocas usan únicamente colores sólidos (`<meshStandardMaterial color="..." />`), sin texturas cargadas con `useTexture`.
+- **Mapas PBR procedurales mínimos (`scripts/export-assets.py`):** `Stone_PBR` utiliza texturas generadas por seno/coseno de solo **`64×64` px**, muy por debajo de la recomendación de clase (`512×512` o `1024×1024` / `1K` desde Poly Haven o pintadas en Blender).
+- **Técnicas PBR faltantes en R3F:**
+  - `displacementMap` y `displacementScale` sobre geometrías con subdivisión adecuada (e.g., terreno o rocas).
+  - Tiling de texturas con `wrapS` / `wrapT` (`THREE.RepeatWrapping` o `THREE.MirroredRepeatWrapping`) y `repeat.set(x, y)`.
+  - `useMatcapTexture` de Drei (catálogo de matcaps) o `side={THREE.DoubleSide}` en superficies abiertas visibles por ambas caras.
+  - Variedad de materiales de clase (`meshPhysicalMaterial`, `meshToonMaterial`) donde aporte identidad visual.
+
+### 4. Animaciones Esqueléticas y Mecánicas de Navegación *(Sesiones 5 y 8–9)*
+
+- **Avatar estático sin esqueleto ni `useAnimations`:** `scripts/export-assets.py` valida explícitamente `assert not doc.get('skins') and not doc.get('animations')`. En `src/scene/AvatarController.tsx`, el avatar solo rebota verticalmente con `Math.abs(Math.sin(...))`. Falta un personaje riggeado (p. ej. con **Mixamo** o Blender en A-pose/T-pose) con clips (`Idle`, `Walk`, `Run`, `Jump`) controlados mediante `useAnimations` y transiciones `reset().fadeIn(0.5).play()` / `fadeOut(0.5)`.
+- **Tercera persona limitada respecto a `ecctrl` *(Sesión 8–9)*:** en `src/scene/AvatarController.tsx`, la cámara en modo `third-person` solo sigue al avatar desde el sur mirando fijo al norte (`[p.x, p.y + 3, p.z + 5]`), lo que genera cuatro brechas frente a lo visto en clase:
+  1. No hay movimiento relativo a la cámara ni rotación orbital en tercera persona.
+  2. No hay **salto** (`Space`) ni **sprint** (`Shift`).
+  3. No hay detección de colisión de cámara contra obstáculos.
+  4. No hay **joystick táctil en móvil** en modo tercera persona (actualmente solo remite a los enlaces HTML).
+- **Entrada de teclado manual (`src/scene/input.ts`) vs. `<KeyboardControls>` / `useKeyboardControls`:** los eventos `keydown`/`keyup` se gestionan con listeners DOM manuales en lugar de `<KeyboardControls>` de Drei.
+- **`CameraControls` de Drei ausente:** `src/scene/CameraControls.tsx` implementa vuelos esféricos manuales sobre `OrbitControls` y no utiliza `<CameraControls>` de Drei ni seguimiento de objetivo combinado con `ecctrl`.
+
+### 5. Físicas Avanzadas con `@react-three/rapier` *(Sesión 7)*
+
+Lo ya implementado en `src/scene/PhysicsWorld.tsx`, `src/scene/physics.ts` y `src/scene/AvatarController.tsx` cubre el mundo físico con gravedad `-9.81`, `timeStep={1 / 60}`, suelo y obstáculos fijos (`CuboidCollider`, `CylinderCollider`) y un avatar con `CapsuleCollider` + `ccd`. Hace falta:
+
+- **Sensores (`sensor`) y eventos de intersección/colisión (`onIntersectionEnter`, `onCollisionEnter`, `onCollisionExit`):** al caminar con el avatar hasta un stand, solo rebota contra su collider sólido sin activar ninguna acción ni foco de zona. Con colliders `sensor` y `name` en los `RigidBody` se puede detectar la llegada del avatar (`other.rigidBodyObject.name`) y abrir la parada o mostrar su CTA automáticamente.
+- **Cuerpos dinámicos e impulsos/fuerzas:** no hay objetos físicos interactivos en la plaza o zonas que respondan a `applyImpulse`, `addForce` o `applyTorqueImpulse` al hacer clic o chocar con el avatar.
+- **Cuerpos cinemáticos, propiedades físicas diferenciadas y joints:** no se usan `kinematicPosition` / `kinematicVelocity` (p. ej. plataformas móviles), `gravityScale` personalizado ni `joints`.
+- **Modo `debug` conmutable en `<Physics debug={...}>`:** indispensable para visualizar colliders, sensores y estados activo/dormido durante la sustentación.
+
+### 6. Iluminación, Sombras, Helpers y Puesta en Escena *(Sesión 4)*
+
+`src/scene/SceneEnvironment.tsx` y `src/scene/lighting.ts` ya incluyen `ambientLight`, `hemisphereLight`, `directionalLight` (con `shadow-mapSize`, frustum ortográfico y `shadow-normalBias`), `pointLight`, `fog`, `<Sparkles>` y los presets `daylight` y `evening`. Faltan:
+
+- **`<Environment>` (IBL / HDRI `.hdr`/`.exr` o `preset` con `ground`):** sin mapa de entorno, las superficies metálicas y PBR carecen de iluminación ambiental realista y reflejos.
+- **`<Sky>` y `<Stars>` de Drei:** `<SkyDome>` actual es una esfera con gradiente de vértices; además falta `<Stars>` en el preset `evening` (noche/atardecer).
+- **Otros tipos de luz vistos en clase:** `spotLight` (con `angle`, `penumbra`, `power`, `distance` y `target` para destacar stands) y `rectAreaLight` (para iluminar pantallas de galería o paneles).
+- **`useHelper` de Drei:** sin helpers visuales (`DirectionalLightHelper`, `PointLightHelper`, `SpotLightHelper`, `RectAreaLightHelper`) ni siquiera en modo debug.
+- **Sombras de Drei:** faltan `<ContactShadows />` (suaviza el apoyo sobre pedestales y suelo) y `<BakeShadows />` (para optimizar sombras estáticas cuando no cambian).
+
+### 7. Eventos de Mouse, Librerías del Ecosistema, Shaders/WebGPU y Despliegue *(Sesiones 1, 3, 5, 8–9 y 12)*
+
+- **Eventos de puntero faltantes *(Sesión 5)*:** ya existen `onClick` (con `stopPropagation`), `onPointerOver` y `onPointerOut`, pero faltan `onPointerMissed` (para cerrar la parada enfocada al hacer clic en el vacío), `onDoubleClick` o `onContextMenu`.
+- **Librerías del ecosistema ausentes en `package.json`:**
+  - `zustand` *(recomendada explícitamente en S1, S5 y S8–9)*: hoy el estado (`mode`, `lighting`, `focus`, `resetVersion`) vive en `src/App.tsx` y se propaga por props; con un store Zustand se unifica estado de UI, animaciones del avatar, audio y debug.
+  - `ecctrl` *(S1, S8–9)*: controlador de tercera persona sobre Rapier con cámara, salto, sprint y joystick móvil.
+  - `leva` *(S1, S8–9)* y `r3f-perf` *(S8–9)*: controles de parámetros en vivo y monitor de rendimiento FPS dentro del `<Canvas>`.
+  - `@react-three/postprocessing` *(S1)*: efectos de postprocesado (p. ej. bloom sutil en el faro central o marcadores de zona).
+  - `@react-spring/three`, `framer-motion-3d` o `@use-gesture/react` *(S1, S5)*: animaciones físicas y gestuales.
+- **Shaders personalizados (GLSL / TSL) y compatibilidad WebGPU *(S1, S3, S8–9, S12)*:** `src/scene/PortfolioCanvas.tsx` solo comprueba `webgl2` y no incluye ningún shader GLSL/TSL propio (tema de cierre de curso para Sprint 4) ni detección/fallback desde `WebGPURenderer` a WebGL 2.
+- **Despliegue de la app React, contacto real y selector de calidad *(S1, S3, README.md)*:** actualmente solo están desplegados los wireframes en Netlify; falta desplegar la aplicación React 3D completa (Vercel/Netlify), configurar las variables del servidor para contacto real (`RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` en `netlify/functions/contact.mjs`) y ofrecer un selector de calidad gráfica (`Alta` / `Baja`, inspirado en el portafolio de Bruno Simon visto en Sesión 1).
+
+---
+
+## Pasos faltantes (Roadmap accionable)
+
+### Fase 1 — Prioridad alta (evaluación directa de las clases)
+
+#### 1.1 Completar Sesión 6 (HTML 3D, Textos y Carga) y limpiar código muerto
+- [x] **Decidir e integrar `src/scene/InteractiveDestination.tsx` y `src/scene/useInteraction.ts`:** conectar `<Html>` de Drei de forma activa en los stands/zonas (con `distanceFactor`, `center`, y opción de `occlude` o tarjetas contextuales) o unificarlo limpiamente con `src/scene/ZoneLabelProjection.tsx` para eliminar código muerto.
+  - *Verificación:* al interactuar o acercarse a una zona, el elemento `<Html>` se renderiza en espacio 3D sin superponerse ni bloquear enlaces HTML; no quedan archivos sin usar en `src/scene/`.
+- [x] **Agregar `<Text>` (2D SDF) y `<Text3D>` + `<Center>`:** añadir una fuente `.ttf`/`.woff` y un archivo `typeface.json` en `public/fonts/`; reemplazar o complementar los títulos planos/horneados (`PORTFOLIO`, nombres de stands o plaza) con `<Text>` SDF y `<Text3D>` con bisel.
+  - *Verificación:* el texto 2D SDF permanece nítido al hacer zoom y `<Text3D>` se centra correctamente con `<Center>` sin errores de carga en consola.
+- [x] **Agregar `<Svg>` / `<Image>`, `<Float>` y `<Cloud>` de Drei:** mostrar previsualizaciones `<Image>` (o `<Svg>`) de proyectos en los stands de `gallery`, envolver los marcadores flotantes con `<Float>` y evaluar `<Cloud>` para la atmósfera.
+  - *Verificación:* las imágenes/SVG cargan dentro de la escena 3D y los elementos flotan respetando `prefers-reduced-motion`.
+- [x] **Implementar progreso real de carga (`<Loader>` o `useProgress`):** mostrar barra/porcentaje real mientras descargan los GLB, texturas y WASM en `src/scene/PortfolioCanvas.tsx` / `src/App.tsx`.
+  - *Verificación:* durante la carga inicial (observable con throttling de red en DevTools o Playwright), el indicador muestra avance real hasta llegar al 100 %.
+
+#### 1.2 Blender real: Modelado en Quads, Pintura 3D, UVs, Baking en Cycles y Draco (Sesiones 8–12)
+- [ ] **Modelar/refinar los activos en Blender con topología en quads:** reemplazar o mejorar las primitivas de `scripts/export-assets.py` trabajando modelos en Blender (`.blend` versionados o exportados) con modificadores (`Mirror`, `Subdivision Surface`, `Bevel`, `Array`), `Delete Loose`, `Merge by Distance` y normales verificadas con `Face Orientation`.
+  - *Verificación:* inspección en Blender (`Wireframe` / `Face Orientation` todo azul) y validación de polígonos bajo presupuesto.
+- [ ] **Aplicar Pintura 3D (`Texture Paint`) o mapas PBR `512px`–`1K`:** sustituir las texturas procedurales de `64×64` por mapas PBR de `512×512` o `1024×1024` (Poly Haven o pintados en Blender) y guardarlos como `.png`/`.jpg`/`.webp`.
+  - *Verificación:* `public/assets/manifest.json` y `public/assets/textures/` registran texturas `512px`–`1K` potencia de 2.
+- [ ] **Ejecutar flujo de Doble UV + Baking en Cycles (Sesión 12):**
+  1. Mantener un primer mapa UV por objeto limpio (`Smart UV Project` / `Lightmap Pack`, sin `Cube Projection`).
+  2. Crear un segundo canal UV (`Bake`) sin solapamientos y activarlo con el ícono de cámara.
+  3. Añadir un nodo `Image Texture` sin conectar (y seleccionado) en todos los materiales involucrados y hornear en **Cycles** (prueba `256` samples -> final `2048×2048`).
+  4. Guardar la imagen horneada (`.png`), exportar el GLB **sin materiales** y aplicar esa textura horneada en R3F.
+  - *Verificación:* la escena/activos horneados muestran sombras e iluminación integradas sin manchas negras ni solapamientos UV, mejorando tiempos de render.
+- [ ] **Habilitar compresión Draco y/o generar JSX con `gltfjsx`:** exportar los GLB con compresión Draco, incluir el decodificador Draco localmente en `public/draco/` (para mantener cero dependencias CDN externas) y habilitar `useGLTF(url, '/draco/', true)` en `src/scene/SceneAssets.tsx`; usar `gltfjsx` donde se requiera control por sub-malla.
+  - *Verificación:* `npm run assets:validate` pasa, los `.glb` reducen su peso y cargan offline/local desde `vite preview` sin peticiones a CDN externos.
+
+#### 1.3 Avatar Riggeado (`useAnimations`), Navegación Avanzada (`ecctrl`) y Sensores Rapier (Sesiones 5, 7 y 8–9)
+- [ ] **Incorporar personaje riggeado + `useAnimations`:** preparar un avatar en A-pose/T-pose (Blender/Mixamo) con animaciones `Idle`, `Walk`, `Run` y `Jump`, exportar como `.glb` con `skins`/`animations` y controlar las transiciones con `useAnimations` (`fadeIn`/`fadeOut`) en `src/scene/AvatarController.tsx`.
+  - *Verificación:* al detenerse el avatar reproduce `Idle`, al caminar cambia suavemente a `Walk` y al correr/saltar a `Run`/`Jump`.
+- [ ] **Actualizar tercera persona con `ecctrl` (o capacidades equivalentes):** integrar `ecctrl` (o extender `AvatarController.tsx` + `CameraControls`) para tener movimiento relativo a cámara, rotación orbital en tercera persona, salto (`Space`), sprint (`Shift`), evitación de colisión de cámara y joystick virtual en dispositivos táctiles.
+  - *Verificación:* pruebas manuales y de Playwright verifican movimiento en 4 direcciones relativas a cámara, salto sobre suelo, sprint y ausencia de clipping de cámara.
+- [ ] **Añadir sensores (`sensor`) y eventos de colisión/intersección en Rapier:** en `src/scene/PhysicsWorld.tsx`, añadir `<CuboidCollider sensor>` o `<CylinderCollider sensor>` alrededor de cada una de las 4 zonas (`about`, `projects`, `skills`, `contact`) y escuchar `onIntersectionEnter` / `onIntersectionExit` (verificando `other.rigidBodyObject?.name === 'visitor-avatar'`).
+  - *Verificación:* al caminar hasta la zona `Proyectos` en tercera persona, el sistema detecta la entrada y enfoca la zona o muestra el botón directo de apertura.
+- [ ] **Añadir al menos una interacción física dinámica:** incluir un objeto dinámico en la plaza o entorno (p. ej. esfera/cubo interactivo con `applyImpulse` al hacer clic o empujar con el avatar) y un toggle para `<Physics debug />` en modo desarrollo.
+  - *Verificación:* hacer clic o chocar con el objeto dinámico aplica impulso visible y `<Physics debug />` muestra todos los colliders y sensores.
+
+#### 1.4 Iluminación IBL (`<Environment>`), `spotLight` y `<Stars>` (Sesión 4)
+- [ ] **Agregar `<Environment>` (HDRI local o preset):** configurar iluminación basada en imagen en `src/scene/SceneEnvironment.tsx` (descargando un `.hdr`/`.exr` pequeño de `1K` a `public/` si se desea funcionamiento 100 % local sin CDN).
+  - *Verificación:* los materiales con `metalness > 0` reflejan el entorno coherentemente tanto en `daylight` como en `evening`.
+- [ ] **Añadir `<Stars>` para el preset `evening` y `spotLight` sobre zonas:** enriquecer el cielo nocturno/atardecer y resaltar el stand enfocado o los stands de proyectos con `spotLight` (`angle`, `penumbra`, `distance`, `target`).
+  - *Verificación:* al cambiar el selector de Luz a `Atardecer`, se observan estrellas y un cambio dramático con focos en las paradas.
+
+---
+
+### Fase 2 — Prioridad media (arquitectura recomendada y pulido)
+
+- [ ] **Centralizar estado 3D con `zustand`:** instalar `zustand` y migrar el estado compartido de la experiencia (`mode`, `lighting`, `focus`, `avatarAnimation`, `debugMode`, `quality`, `muted`) desde `src/App.tsx` hacia un store tipado en `src/scene/store.ts`.
+- [ ] **Migrar teclado a `<KeyboardControls>` / `useKeyboardControls` de Drei:** reemplazar o envolver la lógica de `src/scene/input.ts` manteniendo la regla de no capturar teclas cuando el foco está en formularios/enlaces HTML.
+- [ ] **Aplicar texturas PBR con `useTexture` + tiling en `src/scene/Ground.tsx`:** cargar mapas (`map`, `normalMap`, `roughnessMap`, `aoMap`, `displacementMap`) con `RepeatWrapping` / `MirroredRepeatWrapping` y `repeat.set(...)` en suelo/caminos/rocas, y agregar `side={THREE.DoubleSide}` donde corresponda.
+- [ ] **Añadir eventos de puntero complementarios:** implementar `onPointerMissed` en el `<Canvas>` (para limpiar `focus` al hacer clic fuera de las zonas) y `onDoubleClick` (p. ej. para entrar directo al detalle de una parada o resetear cámara).
+- [ ] **Agregar `<ContactShadows />` y evaluar `<BakeShadows />`:** mejorar la definición de sombras de contacto debajo de los pedestales y modelos estáticos.
+- [ ] **Instrumentar modo debug de desarrollo (`leva`, `r3f-perf`, `useHelper`, `<Physics debug />`):** activar estas herramientas solo cuando exista un flag de desarrollo (p. ej. `?debug=1` o `import.meta.env.DEV`) para no contaminar la UI productiva.
+- [ ] **Integrar Multimedia 3D:** añadir `<PositionalAudio>` (controlado por botón Mute/Unmute respetando autoplay del navegador) y/o `useVideoTexture` en la pantalla de `gallery.glb` mostrando un video corto del proyecto.
+- [ ] **Generar componentes declarativos con `gltfjsx`:** convertir los modelos interactivos (como `gallery.glb`) para tener acceso directo a cada pantalla/malla en TSX.
+
+---
+
+### Fase 3 — Cierre del curso (Sprint 4 y Despliegue)
+
+- [ ] **Implementar Shader personalizado (GLSL o TSL):** crear al menos un efecto visual propio (p. ej., shader de agua/nube/aura en el faro central de la plaza o transición en los anillos de zona).
+- [ ] **Evaluar soporte WebGPU con fallback a WebGL 2:** documentar y probar compatibilidad progresiva (`WebGPURenderer` con fallback automático a WebGL 2) sin romper `SceneBoundary.tsx` ni las pruebas en Chromium headless.
+- [ ] **Agregar selector de calidad gráfica (`Alta` / `Baja`):** permitir desactivar sombras pesadas, `Sparkles`, DPR alto o postprocesado en equipos de bajos recursos.
+- [ ] **Despliegue completo y contacto real:** publicar el build React 3D (`npm run build`) en Vercel o Netlify, configurar las variables de entorno del servidor para `netlify/functions/contact.mjs` (`RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM`), completar enlaces pendientes (LinkedIn, correo, CV) y verificar todo con `npm run typecheck`, `npm run build` y `npm test`.

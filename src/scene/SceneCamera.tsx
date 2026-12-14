@@ -9,9 +9,9 @@ export default function SceneCamera() {
     <PerspectiveCamera
       makeDefault
       position={INITIAL_CAMERA}
-      fov={portrait ? 56 : 40}
+      fov={portrait ? 62 : 40}
       near={0.1}
-      far={200}
+      far={320}
     />
   );
 }

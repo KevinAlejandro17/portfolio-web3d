@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import { OrbitControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Spherical, Vector3 } from "three";
-import type { ZoneId } from "./world";
+import { prefersReducedMotion, type ZoneId } from "./world";
 import {
   CAMERA_KEYS,
   FOCUS_LIMITS,
@@ -27,9 +27,6 @@ interface Flight {
 }
 const easeInOutCubic = (t: number) =>
   t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-const reducedMotion = () =>
-  typeof window !== "undefined" &&
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const offset = new Vector3();
 const step = new Spherical();
 
@@ -98,7 +95,7 @@ export default function CameraControls({
         to,
         end: position.clone(),
         start: performance.now(),
-        duration: reducedMotion() ? 0 : duration * 1000,
+        duration: prefersReducedMotion() ? 0 : duration * 1000,
         // Never drop a pending arrival callback (e.g. the intro's).
         done: done ?? flight.current?.done,
       };

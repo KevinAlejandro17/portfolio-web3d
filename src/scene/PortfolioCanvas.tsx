@@ -8,6 +8,7 @@ import {
   type CSSProperties,
 } from "react";
 import { Canvas } from "@react-three/fiber";
+import { useProgress } from "@react-three/drei";
 import { SceneUnavailable } from "../ui/SceneBoundary";
 import SceneCamera from "./SceneCamera";
 import SceneEnvironment from "./SceneEnvironment";
@@ -60,20 +61,29 @@ export default function PortfolioCanvas({
   const [lost, setLost] = useState(false);
   const [assetStates, setAssetStates] = useState(initialAssetStates);
   const [assetVersion, setAssetVersion] = useState(0);
+  const { active: loadingActive, progress } = useProgress();
+
   const report = useCallback((id: AssetId, state: AssetState) => {
     setAssetStates((current) =>
       current[id] === state ? current : { ...current, [id]: state },
     );
   }, []);
+
   useEffect(() => {
     if (supported && !lost) preloadModels();
   }, [supported, lost, assetVersion]);
+
   const failedAssets = ASSETS.filter(
     (asset) => assetStates[asset.id] === "failed",
   );
   const assetsReady = ASSETS.every(
     (asset) => assetStates[asset.id] === "ready",
   );
+  const progressPercent = Math.min(
+    100,
+    Math.max(0, Math.round(assetsReady && !loadingActive ? 100 : progress)),
+  );
+
   // Capture non-bubbling loss events before the scene's passive effects run.
   const observeContext = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -84,6 +94,7 @@ export default function PortfolioCanvas({
     node.addEventListener("webglcontextlost", onLost, true);
     return () => node.removeEventListener("webglcontextlost", onLost, true);
   }, []);
+
   if (!supported || lost)
     return (
       <SceneUnavailable
@@ -94,6 +105,7 @@ export default function PortfolioCanvas({
         }
       />
     );
+
   return (
     <div
       className="canvas-container"
@@ -133,6 +145,7 @@ export default function PortfolioCanvas({
       <div
         className={`asset-feedback ${assetsReady ? "sr-only" : ""}`}
         aria-live="polite"
+        data-loading-progress={progressPercent}
       >
         {failedAssets.length ? (
           <>
@@ -150,12 +163,22 @@ export default function PortfolioCanvas({
               Reintentar carga
             </button>
           </>
+        ) : assetsReady ? (
+          <p>El mundo está listo.</p>
         ) : (
-          <p>
-            {assetsReady
-              ? "El mundo está listo."
-              : "Cargando detalles del mundo…"}
-          </p>
+          <div className="loading-progress">
+            <p>Cargando detalles del mundo… {progressPercent}%</p>
+            <div
+              className="loading-bar"
+              role="progressbar"
+              aria-label="Progreso de carga del mundo 3D"
+              aria-valuenow={progressPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <span style={{ width: `${progressPercent}%` }} />
+            </div>
+          </div>
         )}
       </div>
       <ul className="sr-only" aria-label="Estado de los elementos del mundo">

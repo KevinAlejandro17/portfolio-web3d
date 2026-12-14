@@ -10,6 +10,7 @@ import { Group, Vector3 } from "three";
 import { AVATAR, SPAWN } from "./physics";
 import { bindMovementInput, movementVector, type CameraMode } from "./input";
 import { VisitorModel } from "./SceneAssets";
+import { prefersReducedMotion } from "./world";
 
 /** Velocity is metres/second; Rapier owns the fixed 60 Hz integration and vertical gravity. */
 export default function AvatarController({
@@ -69,9 +70,7 @@ export default function AvatarController({
     if (visual.current) {
       const linvel = avatar.linvel();
       const moving = Math.hypot(linvel.x, linvel.z) > 0.15;
-      const reducedMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const reducedMotion = prefersReducedMotion();
       if (moving && !reducedMotion) {
         visual.current.position.y =
           Math.abs(Math.sin(state.clock.elapsedTime * 11)) * 0.045;
@@ -80,9 +79,10 @@ export default function AvatarController({
       }
     }
     // Bounded observable coordinates also support diagnosis without exposing mutable globals.
-    gl.domElement.dataset.avatarPosition = [p.x, p.y, p.z]
-      .map((n) => n.toFixed(3))
-      .join(",");
+    const nextAvatarPos = [p.x, p.y, p.z].map((n) => n.toFixed(3)).join(",");
+    if (gl.domElement.dataset.avatarPosition !== nextAvatarPos) {
+      gl.domElement.dataset.avatarPosition = nextAvatarPos;
+    }
     if (mode !== "third-person") return;
     const portrait = size.width < size.height;
     target.current.set(p.x, p.y + 0.35, p.z);

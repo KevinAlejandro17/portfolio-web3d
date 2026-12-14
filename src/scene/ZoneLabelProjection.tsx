@@ -19,11 +19,13 @@ export default function ZoneLabelProjection({
     ZONES.forEach((zone, index) => {
       const label = labels.current[index];
       if (!label) return;
-      point.set(zone.position[0], 0.15, zone.position[2] + 2.1).project(camera);
-      label.style.visibility =
+      point.set(zone.position[0], 0.15, zone.position[2] + 3.2).project(camera);
+      const nextVis =
         !visible || point.z > 1 || point.z < -1 ? "hidden" : "visible";
-      // Rounded so a settled camera writes an identical, stable transform.
-      label.style.transform = `translate(-50%, -50%) translate(${round(((point.x + 1) * size.width) / 2)}px, ${round(((-point.y + 1) * size.height) / 2)}px)`;
+      const nextTransform = `translate(-50%, -50%) translate(${round(((point.x + 1) * size.width) / 2)}px, ${round(((-point.y + 1) * size.height) / 2)}px)`;
+      if (label.style.visibility !== nextVis) label.style.visibility = nextVis;
+      if (label.style.transform !== nextTransform)
+        label.style.transform = nextTransform;
     });
   });
   return null;

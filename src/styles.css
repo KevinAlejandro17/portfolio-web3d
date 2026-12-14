@@ -726,6 +726,89 @@ figcaption {
   color: var(--accent);
   font-weight: 600;
 }
+.scene-3d-card {
+  width: 248px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  border-top: 3px solid var(--zone, var(--ink));
+  background: rgba(253, 252, 247, 0.96);
+  color: var(--ink-strong);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.scene-3d-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.scene-3d-card header span {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.scene-3d-card-close {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1;
+}
+.scene-3d-card h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.scene-3d-card p {
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+.scene-3d-card-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fffdf5;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+}
+.scene-3d-card-cta:hover {
+  background: var(--forest-hover);
+}
+.loading-progress p {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-strong);
+}
+.loading-bar {
+  width: 220px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.loading-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transition: width 0.2s var(--ease-out);
+}
 .asset-feedback {
   position: absolute;
   left: 28px;
@@ -1888,9 +1971,13 @@ figcaption {
 }
 @media (max-width: 750px) {
   .scene-legend {
+    top: 120px;
     padding: 10px 12px;
     min-width: 0;
     border-radius: 14px;
+  }
+  .stand-alternatives {
+    top: 258px;
   }
   .scene-legend li a {
     padding: 0 6px;

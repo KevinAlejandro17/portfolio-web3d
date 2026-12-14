@@ -9,7 +9,7 @@ export interface Zone {
   position: [number, number, number];
 }
 
-// Shared by the blockout and its HTML labels; the spatial map lives in docs/.
+// Shared by the 3D stages and projected HTML labels; the spatial map lives in docs/.
 export const ZONES: readonly Zone[] = [
   {
     id: "about",
@@ -17,7 +17,7 @@ export const ZONES: readonly Zone[] = [
     label: "Sobre mí",
     color: "#6a9e8d",
     tagline: "Quién soy, cómo trabajo y qué me mueve a construir.",
-    position: [-3.3, 0, -2.5],
+    position: [-8.0, 0, -6.2],
   },
   {
     id: "projects",
@@ -25,7 +25,7 @@ export const ZONES: readonly Zone[] = [
     label: "Proyectos",
     color: "#738fba",
     tagline: "Una galería de proyectos con su contexto y resultados.",
-    position: [3.1, 0, -2.5],
+    position: [8.0, 0, -6.2],
   },
   {
     id: "skills",
@@ -33,7 +33,7 @@ export const ZONES: readonly Zone[] = [
     label: "Habilidades",
     color: "#d89477",
     tagline: "Lenguajes y herramientas con los que doy forma a las ideas.",
-    position: [-3.3, 0, 2.7],
+    position: [-8.0, 0, 6.2],
   },
   {
     id: "contact",
@@ -41,9 +41,13 @@ export const ZONES: readonly Zone[] = [
     label: "Contacto",
     color: "#d9ba71",
     tagline: "Escríbeme y conversemos sobre tu próxima idea.",
-    position: [3.1, 0, 2.7],
+    position: [8.0, 0, 6.2],
   },
 ];
 
-export const INITIAL_CAMERA: [number, number, number] = [12, 11, 15];
-export const CAMERA_TARGET: [number, number, number] = [0, 0.6, 0];
+export const INITIAL_CAMERA: [number, number, number] = [22, 19, 27];
+export const CAMERA_TARGET: [number, number, number] = [0, 0.8, 0];
+
+export const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

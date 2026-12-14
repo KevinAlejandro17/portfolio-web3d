@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { ZONES } from "../src/scene/world";
 
 test("direct HTML entry, sections and browser history work without loading the renderer", async ({
   page,
@@ -160,7 +161,7 @@ test("all HTML destinations fit mobile and map positions remain discoverable", a
     .getByText("Datos espaciales del blockout", { exact: true })
     .click();
   await expect(page.locator(".spatial-data")).toContainText(
-    "x = -3.3 · z = -2.5",
+    `x = ${ZONES[0].position[0]} · z = ${ZONES[0].position[2]}`,
   );
   await page.screenshot({ path: "work/map-mobile.png", fullPage: true });
 });

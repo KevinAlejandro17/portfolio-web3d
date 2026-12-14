@@ -6,6 +6,7 @@ import {
   FLOOR,
   GRAVITY,
   OBSTACLES,
+  PLAZA_COLLIDER,
   SPAWN,
 } from "../src/scene/physics";
 import { movementVector } from "../src/scene/input";
@@ -25,7 +26,9 @@ test("Rapier gravity, every solid footprint, sliding and four limits hold at dif
     );
   }
   world.createCollider(
-    RAPIER.ColliderDesc.cylinder(0.15, 0.96).setTranslation(0, 0, 0),
+    RAPIER.ColliderDesc.cylinder(...PLAZA_COLLIDER.args).setTranslation(
+      ...PLAZA_COLLIDER.position,
+    ),
     fixed,
   );
   const avatar = world.createRigidBody(
@@ -56,13 +59,13 @@ test("Rapier gravity, every solid footprint, sliding and four limits hold at dif
     walk(0, 0, 2);
     expect(avatar.translation().y).toBeCloseTo(0.48, 1);
     for (const fps of [30, 60, 120]) {
-      place(0, 4.85);
+      place(0, SPAWN[2]);
       walk(AVATAR.speed, 0, 0.5, fps);
       expect(avatar.translation().x).toBeCloseTo(AVATAR.speed * 0.5, 1);
     }
     for (const obstacle of OBSTACLES) {
       const [x, , z] = obstacle.position;
-      place(x, z > 0 ? 5 : -5);
+      place(x, z > 0 ? z + obstacle.half[2] + 2.5 : z - obstacle.half[2] - 2.5);
       walk(0, z > 0 ? -AVATAR.speed : AVATAR.speed, 3);
       expect(Math.abs(avatar.translation().z - z)).toBeGreaterThan(
         obstacle.half[2] + 0.24,
@@ -79,15 +82,15 @@ test("Rapier gravity, every solid footprint, sliding and four limits hold at dif
       [1, 1],
       [-1, -1],
     ]) {
-      place(0, 4.4);
+      place(0, SPAWN[2]);
       const keys = new Set([
         ...(x > 0 ? ["KeyD"] : x < 0 ? ["KeyA"] : []),
         ...(z > 0 ? ["KeyS"] : z < 0 ? ["KeyW"] : []),
       ]);
       const v = movementVector(keys, AVATAR.speed);
       walk(v.x, v.z, 10);
-      expect(Math.abs(avatar.translation().x)).toBeLessThan(6.1);
-      expect(Math.abs(avatar.translation().z)).toBeLessThan(5.1);
+      expect(Math.abs(avatar.translation().x)).toBeLessThan(13.3);
+      expect(Math.abs(avatar.translation().z)).toBeLessThan(11.3);
       expect(avatar.translation().y).toBeGreaterThan(0.4);
     }
   } finally {
