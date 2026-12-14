@@ -844,13 +844,13 @@ function buildAssetSpecs() {
           segs: 1,
           pos: [0, 0.96, 0.29],
         }),
-        // Sculpted explorer suit torso & chest plate
+        // Sculpted explorer suit torso & chest plate (segs: 2 for smooth Spine/Chest bending)
         createQuadRoundedBox({
           name: "suit",
           material: "Stone_PBR",
           size: [0.96, 0.78, 0.6],
           bevel: 0.14,
-          segs: 1,
+          segs: 2,
           pos: [0, 1.36, 0],
         }),
         createQuadRoundedBox({
@@ -899,7 +899,7 @@ function buildAssetSpecs() {
           material: "Sage_PBR",
           size: [0.28, 0.64, 0.3],
           bevel: 0.1,
-          segs: 1,
+          segs: 2,
           pos: [-0.66, 1.24, 0.02],
           rot: [0, 0, -0.12],
         }),
@@ -908,7 +908,7 @@ function buildAssetSpecs() {
           material: "Sage_PBR",
           size: [0.28, 0.64, 0.3],
           bevel: 0.1,
-          segs: 1,
+          segs: 2,
           pos: [0.66, 1.24, 0.02],
           rot: [0, 0, 0.12],
         }),
@@ -1647,6 +1647,366 @@ function computeVertexTangents(vertices, triIndices) {
   return tangents;
 }
 
+// --- Avatar Rig, Skinning & Animation Clips (Phase 1.3) ---
+const AVATAR_JOINTS = [
+  { name: "Hips", parent: null, world: [0, 0.96, 0] },
+  { name: "Spine", parent: "Hips", world: [0, 1.18, 0] },
+  { name: "Chest", parent: "Spine", world: [0, 1.42, 0] },
+  { name: "Head", parent: "Chest", world: [0, 1.78, 0] },
+  { name: "LeftUpperArm", parent: "Chest", world: [-0.62, 1.56, 0] },
+  { name: "LeftLowerArm", parent: "LeftUpperArm", world: [-0.66, 1.22, 0] },
+  { name: "RightUpperArm", parent: "Chest", world: [0.62, 1.56, 0] },
+  { name: "RightLowerArm", parent: "RightUpperArm", world: [0.66, 1.22, 0] },
+  { name: "LeftUpperLeg", parent: "Hips", world: [-0.26, 0.96, 0] },
+  { name: "LeftLowerLeg", parent: "LeftUpperLeg", world: [-0.26, 0.64, 0] },
+  { name: "RightUpperLeg", parent: "Hips", world: [0.26, 0.96, 0] },
+  { name: "RightLowerLeg", parent: "RightUpperLeg", world: [0.26, 0.64, 0] },
+];
+
+const JOINT_INDEX = Object.fromEntries(AVATAR_JOINTS.map((j, i) => [j.name, i]));
+
+function eulerXYZToQuat(rx, ry, rz) {
+  const c1 = Math.cos(rx * 0.5);
+  const s1 = Math.sin(rx * 0.5);
+  const c2 = Math.cos(ry * 0.5);
+  const s2 = Math.sin(ry * 0.5);
+  const c3 = Math.cos(rz * 0.5);
+  const s3 = Math.sin(rz * 0.5);
+  const x = s1 * c2 * c3 + c1 * s2 * s3;
+  const y = c1 * s2 * c3 - s1 * c2 * s3;
+  const z = c1 * c2 * s3 + s1 * s2 * c3;
+  const w = c1 * c2 * c3 - s1 * s2 * s3;
+  const len = Math.hypot(x, y, z, w) || 1;
+  return [x / len, y / len, z / len, w / len];
+}
+
+function normalizeSkinPair(jA, wA, jB = 0, wB = 0) {
+  const sum = wA + wB || 1;
+  const a = wA / sum;
+  const b = wB / sum;
+  if (b <= 1e-4) {
+    return { joints: [jA, 0, 0, 0], weights: [1, 0, 0, 0] };
+  }
+  return { joints: [jA, jB, 0, 0], weights: [a, b, 0, 0] };
+}
+
+function avatarVertexSkinning(partName, pos) {
+  const y = pos[1];
+  switch (partName) {
+    case "boot_left":
+      return normalizeSkinPair(JOINT_INDEX.LeftLowerLeg, 1);
+    case "boot_right":
+      return normalizeSkinPair(JOINT_INDEX.RightLowerLeg, 1);
+    case "leg_left": {
+      const upper = smoothstep(0.58, 0.72, y);
+      return normalizeSkinPair(JOINT_INDEX.LeftUpperLeg, upper, JOINT_INDEX.LeftLowerLeg, 1 - upper);
+    }
+    case "leg_right": {
+      const upper = smoothstep(0.58, 0.72, y);
+      return normalizeSkinPair(JOINT_INDEX.RightUpperLeg, upper, JOINT_INDEX.RightLowerLeg, 1 - upper);
+    }
+    case "waist_belt":
+    case "belt_buckle":
+      return normalizeSkinPair(JOINT_INDEX.Hips, 1);
+    case "suit": {
+      if (y <= 1.24) {
+        const t = smoothstep(1.0, 1.24, y);
+        return normalizeSkinPair(JOINT_INDEX.Spine, t, JOINT_INDEX.Hips, 1 - t);
+      }
+      const t = smoothstep(1.24, 1.5, y);
+      return normalizeSkinPair(JOINT_INDEX.Chest, t, JOINT_INDEX.Spine, 1 - t);
+    }
+    case "chest_plate":
+    case "chest_emblem":
+    case "backpack":
+      return normalizeSkinPair(JOINT_INDEX.Chest, 0.85, JOINT_INDEX.Spine, 0.15);
+    case "collar":
+      return normalizeSkinPair(JOINT_INDEX.Chest, 0.65, JOINT_INDEX.Head, 0.35);
+    case "shoulder_left":
+      return normalizeSkinPair(JOINT_INDEX.LeftUpperArm, 0.85, JOINT_INDEX.Chest, 0.15);
+    case "shoulder_right":
+      return normalizeSkinPair(JOINT_INDEX.RightUpperArm, 0.85, JOINT_INDEX.Chest, 0.15);
+    case "arm_left": {
+      const upper = smoothstep(1.14, 1.32, y);
+      return normalizeSkinPair(JOINT_INDEX.LeftUpperArm, upper, JOINT_INDEX.LeftLowerArm, 1 - upper);
+    }
+    case "arm_right": {
+      const upper = smoothstep(1.14, 1.32, y);
+      return normalizeSkinPair(JOINT_INDEX.RightUpperArm, upper, JOINT_INDEX.RightLowerArm, 1 - upper);
+    }
+    case "hand_left":
+      return normalizeSkinPair(JOINT_INDEX.LeftLowerArm, 1);
+    case "hand_right":
+      return normalizeSkinPair(JOINT_INDEX.RightLowerArm, 1);
+    default:
+      return normalizeSkinPair(JOINT_INDEX.Head, 1);
+  }
+}
+
+function createAvatarRigAndAnimations(doc, buffer, scene) {
+  const jointNodes = new Map();
+  const jointList = [];
+  const worldByName = Object.fromEntries(AVATAR_JOINTS.map((j) => [j.name, j.world]));
+
+  for (const j of AVATAR_JOINTS) {
+    const parentWorld = j.parent ? worldByName[j.parent] : [0, 0, 0];
+    const localPos = [
+      j.world[0] - parentWorld[0],
+      j.world[1] - parentWorld[1],
+      j.world[2] - parentWorld[2],
+    ];
+    const node = doc.createNode(j.name).setTranslation(localPos).setRotation([0, 0, 0, 1]);
+    jointNodes.set(j.name, node);
+    jointList.push(node);
+    if (j.parent) {
+      jointNodes.get(j.parent).addChild(node);
+    } else {
+      scene.addChild(node);
+    }
+  }
+
+  const ibmArray = new Float32Array(AVATAR_JOINTS.length * 16);
+  AVATAR_JOINTS.forEach((j, idx) => {
+    const base = idx * 16;
+    ibmArray[base] = 1;
+    ibmArray[base + 5] = 1;
+    ibmArray[base + 10] = 1;
+    ibmArray[base + 15] = 1;
+    ibmArray[base + 12] = -j.world[0];
+    ibmArray[base + 13] = -j.world[1];
+    ibmArray[base + 14] = -j.world[2];
+  });
+
+  const skin = doc
+    .createSkin("AvatarSkin")
+    .setSkeleton(jointNodes.get("Hips"))
+    .setInverseBindMatrices(
+      doc.createAccessor("avatar_ibm").setType("MAT4").setArray(ibmArray).setBuffer(buffer),
+    );
+  for (const jNode of jointList) skin.addJoint(jNode);
+
+  const addClip = (name, duration, sampleTimes, poseAt) => {
+    const anim = doc.createAnimation(name);
+    const times = new Float32Array(sampleTimes);
+    const inputAcc = doc
+      .createAccessor(`${name}_time`)
+      .setType("SCALAR")
+      .setArray(times)
+      .setBuffer(buffer);
+
+    const hipsPos = new Float32Array(times.length * 3);
+    const rotTracks = Object.fromEntries(
+      AVATAR_JOINTS.map((j) => [j.name, new Float32Array(times.length * 4)]),
+    );
+
+    times.forEach((t, step) => {
+      const p = poseAt(t / duration, t);
+      const dy = p.hipsOffsetY ?? 0;
+      hipsPos[step * 3] = 0;
+      hipsPos[step * 3 + 1] = 0.96 + dy;
+      hipsPos[step * 3 + 2] = 0;
+      for (const j of AVATAR_JOINTS) {
+        const [rx, ry, rz] = p[j.name] ?? [0, 0, 0];
+        const q = eulerXYZToQuat(rx, ry, rz);
+        rotTracks[j.name].set(q, step * 4);
+      }
+    });
+
+    const hipsTransAcc = doc
+      .createAccessor(`${name}_Hips_trans`)
+      .setType("VEC3")
+      .setArray(hipsPos)
+      .setBuffer(buffer);
+    const hipsSampler = doc
+      .createAnimationSampler()
+      .setInterpolation("LINEAR")
+      .setInput(inputAcc)
+      .setOutput(hipsTransAcc);
+    anim.addSampler(hipsSampler);
+    anim.addChannel(
+      doc
+        .createAnimationChannel()
+        .setTargetNode(jointNodes.get("Hips"))
+        .setTargetPath("translation")
+        .setSampler(hipsSampler),
+    );
+
+    for (const j of AVATAR_JOINTS) {
+      const rotAcc = doc
+        .createAccessor(`${name}_${j.name}_rot`)
+        .setType("VEC4")
+        .setArray(rotTracks[j.name])
+        .setBuffer(buffer);
+      const sampler = doc
+        .createAnimationSampler()
+        .setInterpolation("LINEAR")
+        .setInput(inputAcc)
+        .setOutput(rotAcc);
+      anim.addSampler(sampler);
+      anim.addChannel(
+        doc
+          .createAnimationChannel()
+          .setTargetNode(jointNodes.get(j.name))
+          .setTargetPath("rotation")
+          .setSampler(sampler),
+      );
+    }
+  };
+
+  // 1. Idle: gentle breathing + subtle curious head glance
+  const idleTimes = [0, 0.6, 1.2, 1.8, 2.4];
+  addClip("Idle", 2.4, idleTimes, (u) => {
+    const ph = u * TAU;
+    const breath = Math.sin(ph);
+    const sway = Math.sin(ph * 0.5);
+    return {
+      hipsOffsetY: breath * 0.012,
+      Hips: [0, sway * 0.025, 0],
+      Spine: [breath * 0.02, 0, 0],
+      Chest: [breath * 0.035, -sway * 0.03, 0],
+      Head: [-0.02 + Math.cos(ph) * 0.025, Math.sin(ph) * 0.085, 0],
+      LeftUpperArm: [0.04 + breath * 0.02, 0, 0.05 + breath * 0.02],
+      LeftLowerArm: [-0.14 - breath * 0.03, 0, 0],
+      RightUpperArm: [0.04 + breath * 0.02, 0, -0.05 - breath * 0.02],
+      RightLowerArm: [-0.14 - breath * 0.03, 0, 0],
+      LeftUpperLeg: [-0.02, 0, 0],
+      LeftLowerLeg: [0.04, 0, 0],
+      RightUpperLeg: [-0.02, 0, 0],
+      RightLowerLeg: [0.04, 0, 0],
+    };
+  });
+
+  // 2. Walk: natural rhythmic opposite-arm / opposite-leg gait (right-hand rule: -X swings limb forward +Z)
+  const walkTimes = Array.from({ length: 9 }, (_, i) => (i * 0.8) / 8);
+  addClip("Walk", 0.8, walkTimes, (u) => {
+    const ph = u * TAU;
+    const s = Math.sin(ph);
+    const c = Math.cos(ph);
+    const leftSwing = -0.48 * s;
+    const rightSwing = 0.48 * s;
+    const leftKnee = Math.max(0.06, 0.56 * Math.max(0, c) + 0.14 * Math.max(0, s));
+    const rightKnee = Math.max(0.06, 0.56 * Math.max(0, -c) + 0.14 * Math.max(0, -s));
+    return {
+      hipsOffsetY: Math.abs(c) * 0.028 - 0.014,
+      Hips: [0.04, 0.07 * s, 0.02 * c],
+      Spine: [0.05, -0.04 * s, 0],
+      Chest: [0.04, -0.09 * s, 0],
+      Head: [-0.05, 0.03 * s, 0],
+      LeftUpperLeg: [leftSwing, 0, 0],
+      LeftLowerLeg: [leftKnee, 0, 0],
+      RightUpperLeg: [rightSwing, 0, 0],
+      RightLowerLeg: [rightKnee, 0, 0],
+      LeftUpperArm: [0.38 * s, 0, 0.06],
+      LeftLowerArm: [-0.28 - 0.14 * Math.max(0, -s), 0, 0],
+      RightUpperArm: [-0.38 * s, 0, -0.06],
+      RightLowerArm: [-0.28 - 0.14 * Math.max(0, s), 0, 0],
+    };
+  });
+
+  // 3. Run: forward lean, deep stride, pumped bent elbows, athletic bounce
+  const runTimes = Array.from({ length: 9 }, (_, i) => (i * 0.52) / 8);
+  addClip("Run", 0.52, runTimes, (u) => {
+    const ph = u * TAU;
+    const s = Math.sin(ph);
+    const c = Math.cos(ph);
+    const leftSwing = -0.82 * s - 0.08;
+    const rightSwing = 0.82 * s - 0.08;
+    const leftKnee = 0.16 + 0.92 * Math.max(0, c + 0.25);
+    const rightKnee = 0.16 + 0.92 * Math.max(0, -c + 0.25);
+    return {
+      hipsOffsetY: Math.abs(c) * 0.055 - 0.025,
+      Hips: [0.1, 0.11 * s, 0.03 * c],
+      Spine: [0.14, -0.06 * s, 0],
+      Chest: [0.14, -0.14 * s, 0],
+      Head: [-0.18, 0.05 * s, 0],
+      LeftUpperLeg: [leftSwing, 0, 0],
+      LeftLowerLeg: [leftKnee, 0, 0],
+      RightUpperLeg: [rightSwing, 0, 0],
+      RightLowerLeg: [rightKnee, 0, 0],
+      LeftUpperArm: [0.76 * s - 0.08, 0, 0.1],
+      LeftLowerArm: [-0.95 - 0.2 * Math.max(0, -s), 0, 0],
+      RightUpperArm: [-0.76 * s - 0.08, 0, -0.1],
+      RightLowerArm: [-0.95 - 0.2 * Math.max(0, s), 0, 0],
+    };
+  });
+
+  // 4. Jump: anticipation crouch -> upward launch -> tucked flight -> landing prep
+  const jumpFrames = [
+    {
+      t: 0.0,
+      hipsOffsetY: -0.04,
+      Hips: [0.06, 0, 0],
+      Spine: [0.12, 0, 0],
+      Chest: [0.1, 0, 0],
+      Head: [-0.12, 0, 0],
+      LeftUpperLeg: [-0.36, 0, 0],
+      LeftLowerLeg: [0.62, 0, 0],
+      RightUpperLeg: [-0.36, 0, 0],
+      RightLowerLeg: [0.62, 0, 0],
+      LeftUpperArm: [0.35, 0, 0.12],
+      LeftLowerArm: [-0.35, 0, 0],
+      RightUpperArm: [0.35, 0, -0.12],
+      RightLowerArm: [-0.35, 0, 0],
+    },
+    {
+      t: 0.14,
+      hipsOffsetY: 0.08,
+      Hips: [-0.04, 0, 0],
+      Spine: [-0.06, 0, 0],
+      Chest: [-0.06, 0, 0],
+      Head: [0.06, 0, 0],
+      LeftUpperLeg: [-0.18, 0, 0],
+      LeftLowerLeg: [0.22, 0, 0],
+      RightUpperLeg: [0.14, 0, 0],
+      RightLowerLeg: [0.28, 0, 0],
+      LeftUpperArm: [-0.95, 0, 0.35],
+      LeftLowerArm: [-0.55, 0, 0],
+      RightUpperArm: [-0.85, 0, -0.35],
+      RightLowerArm: [-0.55, 0, 0],
+    },
+    {
+      t: 0.38,
+      hipsOffsetY: 0.14,
+      Hips: [0.04, 0, 0],
+      Spine: [0.08, 0, 0],
+      Chest: [0.06, 0, 0],
+      Head: [-0.08, 0, 0],
+      LeftUpperLeg: [-0.66, 0, 0],
+      LeftLowerLeg: [1.02, 0, 0],
+      RightUpperLeg: [-0.4, 0, 0],
+      RightLowerLeg: [0.76, 0, 0],
+      LeftUpperArm: [-1.15, 0, 0.42],
+      LeftLowerArm: [-0.65, 0, 0],
+      RightUpperArm: [-1.02, 0, -0.42],
+      RightLowerArm: [-0.65, 0, 0],
+    },
+    {
+      t: 0.65,
+      hipsOffsetY: 0.02,
+      Hips: [0.06, 0, 0],
+      Spine: [0.08, 0, 0],
+      Chest: [0.06, 0, 0],
+      Head: [-0.06, 0, 0],
+      LeftUpperLeg: [-0.28, 0, 0],
+      LeftLowerLeg: [0.46, 0, 0],
+      RightUpperLeg: [-0.24, 0, 0],
+      RightLowerLeg: [0.42, 0, 0],
+      LeftUpperArm: [-0.36, 0, 0.22],
+      LeftLowerArm: [-0.38, 0, 0],
+      RightUpperArm: [-0.36, 0, -0.22],
+      RightLowerArm: [-0.38, 0, 0],
+    },
+  ];
+  addClip(
+    "Jump",
+    0.65,
+    jumpFrames.map((f) => f.t),
+    (_u, t) => jumpFrames.find((f) => Math.abs(f.t - t) < 1e-4) ?? jumpFrames[0],
+  );
+
+  return skin;
+}
+
 // --- glTF Document Builder + Draco Export ---
 function createMaterials(doc, textures) {
   const stoneColorTex = doc
@@ -1714,9 +2074,52 @@ async function buildAssetGlb(assetId, spec, textures, io) {
   let totalQuads = 0;
   let totalTriangles = 0;
 
+  const isRiggedAvatar = assetId === "avatar";
+  const avatarSkin = isRiggedAvatar ? createAvatarRigAndAnimations(doc, buffer, scene) : null;
+  const skinnedBuckets = new Map();
+
+  const buildTriIndices = (quads, baseVertex = 0) => {
+    const triIndices = new Uint16Array(quads.length * 6);
+    for (let qIdx = 0; qIdx < quads.length; qIdx++) {
+      const [a, b, c, d] = quads[qIdx];
+      const base = qIdx * 6;
+      triIndices[base] = baseVertex + a;
+      triIndices[base + 1] = baseVertex + b;
+      triIndices[base + 2] = baseVertex + c;
+      triIndices[base + 3] = baseVertex + a;
+      triIndices[base + 4] = baseVertex + c;
+      triIndices[base + 5] = baseVertex + d;
+    }
+    return triIndices;
+  };
+
   for (const part of spec.parts) {
     totalQuads += part.quads.length;
     totalTriangles += part.quads.length * 2;
+
+    if (isRiggedAvatar && !part.name.startsWith("avatar_plinth")) {
+      let bucket = skinnedBuckets.get(part.material);
+      if (!bucket) {
+        bucket = {
+          material: part.material,
+          vertices: [],
+          joints: [],
+          weights: [],
+          triIndices: [],
+        };
+        skinnedBuckets.set(part.material, bucket);
+      }
+      const baseVertex = bucket.vertices.length;
+      for (const v of part.vertices) {
+        bucket.vertices.push(v);
+        const { joints, weights } = avatarVertexSkinning(part.name, v.pos);
+        bucket.joints.push(...joints);
+        bucket.weights.push(...weights);
+      }
+      const partTris = buildTriIndices(part.quads, baseVertex);
+      for (let i = 0; i < partTris.length; i++) bucket.triIndices.push(partTris[i]);
+      continue;
+    }
 
     const vCount = part.vertices.length;
     const positions = new Float32Array(vCount * 3);
@@ -1733,17 +2136,7 @@ async function buildAssetGlb(assetId, spec, textures, io) {
     }
 
     // Triangulate quads strictly at export time: (a, b, c, d) -> (a, b, c), (a, c, d)
-    const triIndices = new Uint16Array(part.quads.length * 6);
-    for (let qIdx = 0; qIdx < part.quads.length; qIdx++) {
-      const [a, b, c, d] = part.quads[qIdx];
-      const base = qIdx * 6;
-      triIndices[base] = a;
-      triIndices[base + 1] = b;
-      triIndices[base + 2] = c;
-      triIndices[base + 3] = a;
-      triIndices[base + 4] = c;
-      triIndices[base + 5] = d;
-    }
+    const triIndices = buildTriIndices(part.quads);
 
     const prim = doc
       .createPrimitive()
@@ -1796,7 +2189,77 @@ async function buildAssetGlb(assetId, spec, textures, io) {
     }
   }
 
-  await doc.transform(dedup(), prune({ keepAttributes: true }));
+  if (isRiggedAvatar && skinnedBuckets.size > 0) {
+    const charMesh = doc.createMesh("AvatarCharacter");
+    for (const [matName, bucket] of skinnedBuckets.entries()) {
+      const vCount = bucket.vertices.length;
+      const positions = new Float32Array(vCount * 3);
+      const normals = new Float32Array(vCount * 3);
+      const uv0s = new Float32Array(vCount * 2);
+      const uv1s = new Float32Array(vCount * 2);
+      for (let i = 0; i < vCount; i++) {
+        const v = bucket.vertices[i];
+        positions.set(v.pos, i * 3);
+        normals.set(v.normal, i * 3);
+        uv0s.set(v.uv0, i * 2);
+        uv1s.set(v.uv1, i * 2);
+      }
+      const triIndices = new Uint16Array(bucket.triIndices);
+      const prim = doc
+        .createPrimitive()
+        .setMaterial(mats[matName])
+        .setIndices(
+          doc.createAccessor(`avatar_${matName}_idx`).setType("SCALAR").setArray(triIndices).setBuffer(buffer),
+        )
+        .setAttribute(
+          "POSITION",
+          doc.createAccessor(`avatar_${matName}_pos`).setType("VEC3").setArray(positions).setBuffer(buffer),
+        )
+        .setAttribute(
+          "NORMAL",
+          doc.createAccessor(`avatar_${matName}_norm`).setType("VEC3").setArray(normals).setBuffer(buffer),
+        )
+        .setAttribute(
+          "TEXCOORD_0",
+          doc.createAccessor(`avatar_${matName}_uv0`).setType("VEC2").setArray(uv0s).setBuffer(buffer),
+        )
+        .setAttribute(
+          "TEXCOORD_1",
+          doc.createAccessor(`avatar_${matName}_uv1`).setType("VEC2").setArray(uv1s).setBuffer(buffer),
+        )
+        .setAttribute(
+          "JOINTS_0",
+          doc
+            .createAccessor(`avatar_${matName}_joints`)
+            .setType("VEC4")
+            .setArray(new Uint8Array(bucket.joints))
+            .setBuffer(buffer),
+        )
+        .setAttribute(
+          "WEIGHTS_0",
+          doc
+            .createAccessor(`avatar_${matName}_weights`)
+            .setType("VEC4")
+            .setArray(new Float32Array(bucket.weights))
+            .setBuffer(buffer),
+        );
+      if (matName === "Stone_PBR") {
+        prim.setAttribute(
+          "TANGENT",
+          doc
+            .createAccessor(`avatar_${matName}_tan`)
+            .setType("VEC4")
+            .setArray(computeVertexTangents(bucket.vertices, triIndices))
+            .setBuffer(buffer),
+        );
+      }
+      charMesh.addPrimitive(prim);
+    }
+    const charNode = doc.createNode("avatar_character").setMesh(charMesh).setSkin(avatarSkin);
+    scene.addChild(charNode);
+  }
+
+  await doc.transform(dedup(), prune({ keepAttributes: true, keepLeaves: true }));
 
   // Measure uncompressed GLB size before applying Draco
   const uncompressedGlb = await io.writeBinary(doc);
@@ -1809,6 +2272,7 @@ async function buildAssetGlb(assetId, spec, textures, io) {
       quantizePosition: 14,
       quantizeNormal: 10,
       quantizeTexcoord: 12,
+      quantizeGeneric: 12,
     }),
   );
 
@@ -1818,6 +2282,8 @@ async function buildAssetGlb(assetId, spec, textures, io) {
     uncompressedBytes: uncompressedGlb.byteLength,
     quads: totalQuads,
     triangles: totalTriangles,
+    skinJoints: avatarSkin ? avatarSkin.listJoints().length : 0,
+    animations: doc.getRoot().listAnimations().map((a) => a.getName()),
   };
 }
 
@@ -1873,7 +2339,7 @@ async function main() {
 
   const assetManifest = [];
   for (const [id, spec] of Object.entries(assetSpecs)) {
-    const { compressedGlb, uncompressedBytes, quads, triangles } =
+    const { compressedGlb, uncompressedBytes, quads, triangles, skinJoints, animations } =
       await buildAssetGlb(id, spec, glbTextures, io);
     const outFile = `models/${id}.glb`;
     await writeFile(path.join(ROOT, outFile), compressedGlb);
@@ -1885,6 +2351,8 @@ async function main() {
       triangles,
       quads,
       uvChannels: 2,
+      ...(skinJoints > 0 ? { skinJoints } : {}),
+      ...(animations.length > 0 ? { animations } : {}),
       sha256: createHash("sha256").update(compressedGlb).digest("hex"),
       compression: "draco",
       units: "metres",

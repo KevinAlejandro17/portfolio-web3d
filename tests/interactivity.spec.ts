@@ -30,6 +30,9 @@ async function camera(page: Page) {
     .split(",")
     .map(Number);
 }
+async function animation(page: Page) {
+  return await page.locator("canvas").getAttribute("data-avatar-animation");
+}
 
 test("movement stops on key release, focus loss, hidden tab and mode change; follow camera travels with avatar", async ({
   page,
@@ -405,4 +408,225 @@ test("keyboard-driven avatar collides with the plaza, changes direction and stay
   expect((await position(page))[1]).toBeGreaterThan(0.4);
   await page.keyboard.up("s");
   await page.screenshot({ path: "work/sprint-3-boundary.png" });
+});
+
+test("third-person jump, sprint, orbital camera rotation and animation transitions (Idle -> Walk -> Run -> Jump)", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await ready(page);
+  await page.getByLabel("Modo de cámara").selectOption("third-person");
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-avatar-animation", "Idle");
+  await canvas.focus();
+
+  // Walk
+  await page.keyboard.down("w");
+  await expect.poll(() => animation(page)).toBe("Walk");
+  const walkStart = await position(page);
+  await page.waitForTimeout(300);
+  const walkEnd = await position(page);
+  expect(walkEnd[2]).toBeLessThan(walkStart[2] - 0.5);
+
+  // Sprint (Shift)
+  await page.keyboard.down("ShiftLeft");
+  await expect.poll(() => animation(page)).toBe("Run");
+  await page.waitForTimeout(300);
+  const runEnd = await position(page);
+  expect(runEnd[2]).toBeLessThan(walkEnd[2] - 1.0);
+  await page.keyboard.up("ShiftLeft");
+  await page.keyboard.up("w");
+  await expect.poll(() => animation(page)).toBe("Idle");
+
+  // Jump (Space)
+  const preJumpY = (await position(page))[1];
+  await page.keyboard.down("Space");
+  await expect.poll(() => animation(page)).toBe("Jump");
+  await expect
+    .poll(async () => (await position(page))[1])
+    .toBeGreaterThan(preJumpY + 0.45);
+  await page.keyboard.up("Space");
+  await expect.poll(() => animation(page)).toBe("Idle");
+  expect((await position(page))[1]).toBeLessThan(preJumpY + 0.12);
+
+  // Orbital camera rotation (Q key) + camera-relative forward movement
+  const yawBefore = Number(await canvas.getAttribute("data-camera-yaw"));
+  await page.keyboard.down("q");
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-camera-yaw")))
+    .toBeGreaterThan(yawBefore + 0.4);
+  await page.keyboard.up("q");
+
+  const rotStart = await position(page);
+  await page.keyboard.down("w");
+  await expect
+    .poll(async () => Math.abs((await position(page))[0] - rotStart[0]))
+    .toBeGreaterThan(0.25);
+  await page.keyboard.up("w");
+  expect(errors).toEqual([]);
+});
+
+test("zone sensor detects arrival at Proyectos in third-person without blocking movement", async ({
+  page,
+}) => {
+  await ready(page);
+  await page.getByLabel("Modo de cámara").selectOption("third-person");
+  const canvas = page.locator("canvas");
+  await expect(page.locator(".canvas-container")).toHaveAttribute(
+    "data-active-sensor",
+    "none",
+  );
+  await canvas.focus();
+
+  // Walk East to the clear corridor x ~ 3.6 (avoiding plaza planter & Contact pavilion),
+  // walk North past z = -4.0, then step East onto the Proyectos deck sensor (x > 4.8).
+  await page.keyboard.down("d");
+  await expect
+    .poll(async () => (await position(page))[0], {
+      intervals: [100],
+      timeout: 8_000,
+    })
+    .toBeGreaterThan(3.4);
+  await page.keyboard.up("d");
+
+  await page.keyboard.down("ShiftLeft");
+  await page.keyboard.down("w");
+  await expect
+    .poll(async () => (await position(page))[2], {
+      intervals: [100],
+      timeout: 12_000,
+    })
+    .toBeLessThan(-4.0);
+  await page.keyboard.up("w");
+  await page.keyboard.up("ShiftLeft");
+
+  await page.keyboard.down("d");
+  await expect
+    .poll(async () => (await position(page))[0], {
+      intervals: [100],
+      timeout: 8_000,
+    })
+    .toBeGreaterThan(4.8);
+  await page.keyboard.up("d");
+
+  await expect(page.locator(".canvas-container")).toHaveAttribute(
+    "data-active-sensor",
+    "projects",
+  );
+  const banner = page.locator('[data-sensor-zone="projects"]');
+  await expect(banner).toBeVisible();
+  await expect(
+    banner.getByRole("link", { name: "Abrir Proyectos" }),
+  ).toHaveAttribute("href", "#galeria");
+  await expect(
+    page
+      .getByRole("group", { name: "Recorrido guiado" })
+      .getByRole("heading", { level: 2 }),
+  ).toHaveText("Proyectos");
+
+  // Movement stays unblocked inside the sensor, and walking West out of it clears the sensor
+  await page.keyboard.down("a");
+  await expect
+    .poll(async () => (await position(page))[0], {
+      intervals: [100],
+      timeout: 8_000,
+    })
+    .toBeLessThan(3.6);
+  await page.keyboard.up("a");
+  await expect(page.locator(".canvas-container")).toHaveAttribute(
+    "data-active-sensor",
+    "none",
+  );
+});
+
+test("dynamic plaza spheres respond to impulse and Rapier debug toggles colliders", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await ready(page);
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-dynamic-impulses", "0");
+  await expect(canvas).toHaveAttribute("data-plaza-orb-positions", /orb-cobalt/);
+  const initialOrbs = await canvas.getAttribute("data-plaza-orb-positions");
+
+  const view = page.viewportSize()!;
+  const c = new PerspectiveCamera(40, view.width / view.height, 0.1, 320);
+  c.position.set(...INITIAL_CAMERA);
+  c.lookAt(...CAMERA_TARGET);
+  c.updateMatrixWorld();
+  const cobalt = new Vector3(2.35, 0.43, -0.35).project(c);
+  const x = ((cobalt.x + 1) * view.width) / 2;
+  const y = ((-cobalt.y + 1) * view.height) / 2;
+
+  await page.mouse.move(x, y);
+  await expect(canvas).toHaveCSS("cursor", "pointer");
+  await page.mouse.click(x, y);
+
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-dynamic-impulses")))
+    .toBeGreaterThanOrEqual(1);
+  await expect
+    .poll(async () => await canvas.getAttribute("data-plaza-orb-positions"))
+    .not.toBe(initialOrbs);
+
+  const debugBtn = page.getByRole("button", { name: "Ver colliders" });
+  await expect(debugBtn).toHaveAttribute("aria-pressed", "false");
+  await debugBtn.click();
+  await expect(debugBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(canvas).toHaveAttribute("data-physics-debug", "true");
+  const kinBefore = await canvas.getAttribute("data-kinematic-y");
+  await expect
+    .poll(async () => await canvas.getAttribute("data-kinematic-y"))
+    .not.toBe(kinBefore);
+  await debugBtn.click();
+  await expect(debugBtn).toHaveAttribute("aria-pressed", "false");
+  expect(errors).toEqual([]);
+});
+
+test("mobile third-person virtual joystick and Sprint/Jump buttons drive the avatar without overflow", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ready(page);
+  await page.getByLabel("Modo de cámara").selectOption("third-person");
+  const canvas = page.locator("canvas");
+  const joystick = page.locator('[data-virtual-joystick="true"]');
+  await expect(joystick).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBe(390);
+
+  await page.getByRole("button", { name: "Correr" }).click();
+  await expect(page.getByRole("button", { name: "Correr" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  const box = (await joystick.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const start = await position(page);
+
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx, cy - 26, { steps: 5 });
+  await expect.poll(() => animation(page)).toBe("Run");
+  await expect
+    .poll(async () => (await position(page))[2])
+    .toBeLessThan(start[2] - 0.5);
+  await page.mouse.up();
+
+  await page.getByRole("button", { name: "Saltar" }).click();
+  await expect.poll(() => animation(page)).toBe("Jump");
+  await expect
+    .poll(async () => (await position(page))[1])
+    .toBeGreaterThan(start[1] + 0.35);
 });

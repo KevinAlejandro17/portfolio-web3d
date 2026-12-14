@@ -20,6 +20,21 @@ try {
 }
 
 const isPowerOfTwo = (n) => n >= 512 && (n & (n - 1)) === 0;
+const EXPECTED_AVATAR_JOINTS = [
+  "Hips",
+  "Spine",
+  "Chest",
+  "Head",
+  "LeftUpperArm",
+  "LeftLowerArm",
+  "RightUpperArm",
+  "RightLowerArm",
+  "LeftUpperLeg",
+  "LeftLowerLeg",
+  "RightUpperLeg",
+  "RightLowerLeg",
+];
+const EXPECTED_AVATAR_ANIMATIONS = ["Idle", "Walk", "Run", "Jump"];
 
 // 1. Validate local Draco decoder artifacts
 for (const file of [
@@ -139,6 +154,39 @@ for (const asset of manifest.assets) {
           primitive.attributes.TEXCOORD_1 !== undefined,
         `${asset.id}/${mesh.name}: primitive must have TEXCOORD_0 and TEXCOORD_1`,
       );
+      if (asset.id === "avatar" && mesh.name === "AvatarCharacter") {
+        assert.ok(
+          primitive.attributes.JOINTS_0 !== undefined &&
+            primitive.attributes.WEIGHTS_0 !== undefined,
+          `avatar/${mesh.name}: skinned primitive must have JOINTS_0 and WEIGHTS_0`,
+        );
+      }
+    }
+  }
+
+  if (asset.id === "avatar") {
+    assert.ok(
+      Array.isArray(json.skins) && json.skins.length === 1,
+      "avatar must contain exactly 1 glTF skin",
+    );
+    const skin = json.skins[0];
+    assert.ok(
+      skin.inverseBindMatrices !== undefined,
+      "avatar skin must include inverseBindMatrices",
+    );
+    const jointNames = skin.joints.map((idx) => json.nodes[idx]?.name);
+    for (const expectedJoint of EXPECTED_AVATAR_JOINTS) {
+      assert.ok(
+        jointNames.includes(expectedJoint),
+        `avatar skin missing required joint: ${expectedJoint}`,
+      );
+    }
+    const animNames = (json.animations || []).map((a) => a.name);
+    for (const expectedAnim of EXPECTED_AVATAR_ANIMATIONS) {
+      assert.ok(
+        animNames.includes(expectedAnim),
+        `avatar missing required animation clip: ${expectedAnim}`,
+      );
     }
   }
 
@@ -178,6 +226,28 @@ for (const asset of manifest.assets) {
             uv1Arr[i] >= -1e-3 && uv1Arr[i] <= 1 + 1e-3,
             `${asset.id}/${mesh.getName()}: TEXCOORD_1 outside [0,1]: ${uv1Arr[i]}`,
           );
+        }
+
+        if (asset.id === "avatar" && node.getSkin()) {
+          const jAcc = prim.getAttribute("JOINTS_0");
+          const wAcc = prim.getAttribute("WEIGHTS_0");
+          assert.ok(jAcc && wAcc, "avatar skinned primitive missing decoded JOINTS_0/WEIGHTS_0");
+          const jArr = jAcc.getArray();
+          const wArr = wAcc.getArray();
+          const jointCount = node.getSkin().listJoints().length;
+          for (let i = 0; i < jArr.length; i += 4) {
+            const wSum = wArr[i] + wArr[i + 1] + wArr[i + 2] + wArr[i + 3];
+            assert.ok(
+              Math.abs(wSum - 1) <= 0.02,
+              `avatar decoded skin weights must sum to ~1.0 (got ${wSum})`,
+            );
+            for (let k = 0; k < 4; k++) {
+              assert.ok(
+                jArr[i + k] < jointCount,
+                `avatar decoded joint index ${jArr[i + k]} out of range (${jointCount})`,
+              );
+            }
+          }
         }
       }
     }
@@ -236,6 +306,16 @@ for (const asset of manifest.assets) {
   assert.equal(result.issues.numErrors, 0, JSON.stringify(result.issues));
   assert.equal(result.issues.numWarnings, 0, JSON.stringify(result.issues));
 
+  if (asset.id === "avatar") {
+    const decodedSkins = decodedDoc.getRoot().listSkins();
+    const decodedAnims = decodedDoc.getRoot().listAnimations().map((a) => a.getName());
+    assert.equal(decodedSkins.length, 1, "decoded avatar must have 1 skin");
+    assert.equal(decodedSkins[0].listJoints().length, EXPECTED_AVATAR_JOINTS.length);
+    for (const animName of EXPECTED_AVATAR_ANIMATIONS) {
+      assert.ok(decodedAnims.includes(animName), `decoded avatar missing animation: ${animName}`);
+    }
+  }
+
   reports.push({
     id: asset.id,
     bytes: buffer.length,
@@ -243,6 +323,8 @@ for (const asset of manifest.assets) {
     triangles: asset.triangles,
     quads: asset.quads,
     uvChannels: asset.uvChannels,
+    ...(asset.skinJoints ? { skinJoints: asset.skinJoints } : {}),
+    ...(asset.animations ? { animations: asset.animations } : {}),
     compression: asset.compression,
     bounds: {
       min: decodedBounds.min.toArray(),
@@ -262,12 +344,14 @@ console.log(
     {
       textures: textureReports,
       assets: reports.map(
-        ({ id, bytes, uncompressedBytes, triangles, quads, bounds, validation }) => ({
+        ({ id, bytes, uncompressedBytes, triangles, quads, skinJoints, animations, bounds, validation }) => ({
           id,
           bytes,
           uncompressedBytes,
           triangles,
           quads,
+          ...(skinJoints ? { skinJoints } : {}),
+          ...(animations ? { animations } : {}),
           bounds,
           errors: validation.numErrors,
           warnings: validation.numWarnings,

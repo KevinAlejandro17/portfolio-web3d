@@ -11,12 +11,15 @@ import {
   Float,
   RoundedBox,
   Text3D,
+  useAnimations,
   useGLTF,
   useTexture,
 } from "@react-three/drei";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import {
   Group,
+  LoopOnce,
+  LoopRepeat,
   MathUtils,
   Mesh,
   MeshMatcapMaterial,
@@ -24,6 +27,8 @@ import {
   Object3D,
   SRGBColorSpace,
 } from "three";
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
+import type { AvatarAnimation } from "./input";
 import {
   ASSETS,
   DRACO_DECODER_PATH,
@@ -78,14 +83,11 @@ function configureBakedMaterials(mesh: Mesh) {
 function Model({
   asset,
   report,
-  animateIdle = false,
 }: {
   asset: (typeof ASSETS)[number];
   report: Report;
-  animateIdle?: boolean;
 }) {
   const { scene } = useGLTF(asset.url, DRACO_DECODER_PATH, true);
-  const group = useRef<Group>(null);
   const instance = useMemo(() => {
     const copy = scene.clone(true);
     copy.traverse((obj) => {
@@ -97,11 +99,77 @@ function Model({
     });
     return copy;
   }, [scene]);
-  useFrame(({ clock }) => {
-    if (!animateIdle || !group.current || prefersReducedMotion()) return;
-    group.current.position.y = Math.sin(clock.elapsedTime * 1.6) * 0.018 + 0.018;
-  });
   useEffect(() => report(asset.id, "ready"), [asset.id, report]);
+  return <primitive object={instance} dispose={null} />;
+}
+
+function RiggedAvatarModel({
+  asset,
+  report,
+  animation = "Idle",
+  hidePlinth = false,
+  timeScale = 1,
+}: {
+  asset: (typeof ASSETS)[number];
+  report: Report;
+  animation?: AvatarAnimation;
+  hidePlinth?: boolean;
+  timeScale?: number;
+}) {
+  const { scene, animations } = useGLTF(asset.url, DRACO_DECODER_PATH, true);
+  const group = useRef<Group>(null);
+  const previousAnimation = useRef<AvatarAnimation | null>(null);
+  const instance = useMemo(() => {
+    const copy = SkeletonUtils.clone(scene) as Group;
+    copy.traverse((obj) => {
+      if (
+        hidePlinth &&
+        (obj.name === "avatar_plinth" || obj.name === "avatar_plinth_riser")
+      ) {
+        obj.visible = false;
+      }
+      if (obj instanceof Mesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        if ("isSkinnedMesh" in obj && obj.isSkinnedMesh) {
+          obj.frustumCulled = false;
+        }
+        configureBakedMaterials(obj);
+      }
+    });
+    return copy;
+  }, [scene, hidePlinth]);
+
+  const { actions } = useAnimations(animations, group);
+
+  useEffect(() => {
+    const reducedMotion = prefersReducedMotion();
+    const fadeDuration = reducedMotion ? 0 : 0.35;
+    const prevName = previousAnimation.current;
+    const prevAction = prevName ? actions[prevName] : undefined;
+    const nextAction = actions[animation] ?? actions.Idle;
+
+    if (prevAction && prevAction !== nextAction) {
+      prevAction.fadeOut(fadeDuration);
+    }
+    if (nextAction) {
+      nextAction.reset();
+      if (animation === "Jump") {
+        nextAction.setLoop(LoopOnce, 1);
+        nextAction.clampWhenFinished = true;
+      } else {
+        nextAction.setLoop(LoopRepeat, Infinity);
+        nextAction.clampWhenFinished = false;
+      }
+      nextAction.setEffectiveWeight(1);
+      nextAction.setEffectiveTimeScale(reducedMotion ? 0 : timeScale);
+      nextAction.fadeIn(fadeDuration).play();
+    }
+    previousAnimation.current = animation;
+  }, [actions, animation, timeScale]);
+
+  useEffect(() => report(asset.id, "ready"), [asset.id, report]);
+
   return (
     <group ref={group}>
       <primitive object={instance} dispose={null} />
@@ -200,11 +268,20 @@ class AssetBoundary extends Component<
 }
 
 // Reuse the original GLB and loader cache for the moving visitor. Failure stays local.
-export function VisitorModel() {
+export function VisitorModel({
+  animation = "Idle",
+}: {
+  animation?: AvatarAnimation;
+}) {
   return (
-    <group scale={0.4} position={[0, -0.58, 0]} rotation={[0, Math.PI, 0]}>
+    <group scale={0.45} position={[0, -0.706, 0]} rotation={[0, Math.PI, 0]}>
       <AssetBoundary id="avatar" report={() => {}}>
-        <Model asset={ASSETS[0]} report={() => {}} />
+        <RiggedAvatarModel
+          asset={ASSETS[0]}
+          report={() => {}}
+          animation={animation}
+          hidePlinth
+        />
       </AssetBoundary>
     </group>
   );
@@ -426,12 +503,15 @@ export default function SceneAssets({
             <Suspense fallback={<Placeholder />}>
               {asset.id === "skills" ? (
                 <MatcapModel asset={asset} report={report} />
-              ) : (
-                <Model
+              ) : asset.id === "avatar" ? (
+                <RiggedAvatarModel
                   asset={asset}
                   report={report}
-                  animateIdle={asset.id === "avatar"}
+                  animation="Idle"
+                  timeScale={0.75}
                 />
+              ) : (
+                <Model asset={asset} report={report} />
               )}
             </Suspense>
           </AssetBoundary>

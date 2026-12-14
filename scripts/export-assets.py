@@ -324,6 +324,117 @@ def bake_ao_cycles(objects, bake_image, samples=256):
     bpy.ops.object.bake(type="AO", margin=4, use_clear=False)
 
 
+def rig_and_animate_avatar():
+    """Phase 1.3 Blender armature (12 joints) + vertex weights + 4 NLA clips (Idle, Walk, Run, Jump)."""
+    joints = [
+        ("Hips", None, (0.0, 0.0, 0.96), (0.0, 0.0, 1.16)),
+        ("Spine", "Hips", (0.0, 0.0, 1.18), (0.0, 0.0, 1.40)),
+        ("Chest", "Spine", (0.0, 0.0, 1.42), (0.0, 0.0, 1.72)),
+        ("Head", "Chest", (0.0, 0.0, 1.78), (0.0, 0.0, 2.38)),
+        ("LeftUpperArm", "Chest", (-0.62, 0.0, 1.56), (-0.66, 0.0, 1.24)),
+        ("LeftLowerArm", "LeftUpperArm", (-0.66, 0.0, 1.22), (-0.71, 0.0, 0.88)),
+        ("RightUpperArm", "Chest", (0.62, 0.0, 1.56), (0.66, 0.0, 1.24)),
+        ("RightLowerArm", "RightUpperArm", (0.66, 0.0, 1.22), (0.71, 0.0, 0.88)),
+        ("LeftUpperLeg", "Hips", (-0.26, 0.0, 0.96), (-0.26, 0.0, 0.65)),
+        ("LeftLowerLeg", "LeftUpperLeg", (-0.26, 0.0, 0.64), (-0.26, 0.0, 0.32)),
+        ("RightUpperLeg", "Hips", (0.26, 0.0, 0.96), (0.26, 0.0, 0.65)),
+        ("RightLowerLeg", "RightUpperLeg", (0.26, 0.0, 0.64), (0.26, 0.0, 0.32)),
+    ]
+
+    bpy.ops.object.armature_add(enter_editmode=True, location=(0.0, 0.0, 0.0))
+    arm_obj = bpy.context.object
+    arm_obj.name = "AvatarRig"
+    arm_data = arm_obj.data
+    for b in list(arm_data.edit_bones):
+        arm_data.edit_bones.remove(b)
+
+    created = {}
+    for name, parent, head, tail in joints:
+        bone = arm_data.edit_bones.new(name)
+        bone.head = head
+        bone.tail = tail
+        if parent:
+            bone.parent = created[parent]
+        created[name] = bone
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    character_parts = [
+        o for o in bpy.context.scene.objects
+        if o.type == "MESH" and not o.name.startswith("avatar_plinth")
+    ]
+    bpy.ops.object.select_all(action="DESELECT")
+    for part in character_parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = character_parts[0]
+    bpy.ops.object.join()
+    char_obj = bpy.context.object
+    char_obj.name = "AvatarCharacter"
+    mod = char_obj.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm_obj
+    for name, *_ in joints:
+        char_obj.vertex_groups.new(name=name)
+
+    for v in char_obj.data.vertices:
+        z = v.co.z
+        x = v.co.x
+        if z < 0.56:
+            grp = "LeftLowerLeg" if x < 0 else "RightLowerLeg"
+            char_obj.vertex_groups[grp].add([v.index], 1.0, "REPLACE")
+        elif z < 0.94 and abs(x) < 0.48:
+            grp = "LeftUpperLeg" if x < 0 else "RightUpperLeg"
+            char_obj.vertex_groups[grp].add([v.index], 1.0, "REPLACE")
+        elif abs(x) >= 0.48 and z < 1.72:
+            if z >= 1.24:
+                grp = "LeftUpperArm" if x < 0 else "RightUpperArm"
+            else:
+                grp = "LeftLowerArm" if x < 0 else "RightLowerArm"
+            char_obj.vertex_groups[grp].add([v.index], 1.0, "REPLACE")
+        elif z >= 1.76:
+            char_obj.vertex_groups["Head"].add([v.index], 1.0, "REPLACE")
+        elif z >= 1.24:
+            char_obj.vertex_groups["Chest"].add([v.index], 1.0, "REPLACE")
+        elif z >= 1.04:
+            char_obj.vertex_groups["Spine"].add([v.index], 1.0, "REPLACE")
+        else:
+            char_obj.vertex_groups["Hips"].add([v.index], 1.0, "REPLACE")
+
+    arm_obj.animation_data_create()
+    for clip_name, end_frame, leg_swing, arm_swing, lift in [
+        ("Idle", 48, 0.02, 0.04, 0.01),
+        ("Walk", 24, 0.48, 0.38, 0.02),
+        ("Run", 16, 0.82, 0.76, 0.05),
+        ("Jump", 20, 0.42, 0.95, 0.14),
+    ]:
+        action = bpy.data.actions.new(name=clip_name)
+        arm_obj.animation_data.action = action
+        bpy.context.view_layer.objects.active = arm_obj
+        bpy.ops.object.mode_set(mode="POSE")
+        for frame, sign in [(1, 0.0), (end_frame // 2, 1.0), (end_frame, 0.0)]:
+            bpy.context.scene.frame_set(frame)
+            for bname in ["Hips", "Spine", "Chest", "Head", "LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm", "LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg"]:
+                pb = arm_obj.pose.bones[bname]
+                pb.rotation_mode = "XYZ"
+                rx = 0.0
+                if bname == "LeftUpperLeg":
+                    rx = -leg_swing * sign
+                elif bname == "RightUpperLeg":
+                    rx = leg_swing * sign
+                elif bname == "LeftUpperArm":
+                    rx = arm_swing * sign
+                elif bname == "RightUpperArm":
+                    rx = -arm_swing * sign
+                pb.rotation_euler = (rx, 0.0, 0.0)
+                if bname == "Hips":
+                    pb.location = (0.0, 0.0, lift * sign)
+                    pb.keyframe_insert(data_path="location", frame=frame)
+                pb.keyframe_insert(data_path="rotation_euler", frame=frame)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        track = arm_obj.animation_data.nla_tracks.new()
+        track.name = clip_name
+        track.strips.new(clip_name, 1, action)
+    arm_obj.animation_data.action = None
+
+
 def build_avatar(m):
     add_quad_box("avatar_plinth", (0, 0, 0.10), (1.62, 1.44, 0.20), m["stone"], 0.045)
     add_quad_box("avatar_plinth_riser", (0, 0, 0.235), (1.28, 1.14, 0.09), m["stone"], 0.03)
@@ -343,6 +454,7 @@ def build_avatar(m):
     add_quad_cylinder("collar", (0, 0, 1.77), 0.36, 0.34, 0.12, m["gold"])
     add_quad_sphere("helmet", (0, 0, 2.18), (0.58, 0.56, 0.54), m["sage"], levels=3)
     add_quad_sphere("visor", (0, -0.41, 2.18), (0.43, 0.24, 0.28), m["screen"], levels=3)
+    rig_and_animate_avatar()
 
 
 def build_gallery(m):
@@ -398,11 +510,16 @@ def build_contact(m):
     add_quad_cylinder("wax_seal", (0, -0.515, 1.24), 0.12, 0.11, 0.045, m["terracotta"], rot=(math.pi / 2, 0, 0))
 
 
-def verify_glb_attributes(file_path):
+def verify_glb_attributes(file_path, asset_id):
     raw = file_path.read_bytes()
     length = struct.unpack_from("<I", raw, 12)[0]
     doc = json.loads(raw[20 : 20 + length])
-    assert not doc.get("skins") and not doc.get("animations")
+    if asset_id == "avatar":
+        assert len(doc.get("skins", [])) == 1
+        anim_names = {a.get("name") for a in doc.get("animations", [])}
+        assert {"Idle", "Walk", "Run", "Jump"} <= anim_names
+    else:
+        assert not doc.get("skins") and not doc.get("animations")
     assert "KHR_draco_mesh_compression" in doc.get("extensionsUsed", [])
     for mesh in doc.get("meshes", []):
         for prim in mesh.get("primitives", []):
@@ -452,6 +569,8 @@ def main():
             export_normals=True,
             export_tangents=True,
             export_materials="NONE" if config.no_materials else "EXPORT",
+            export_skins=asset_id == "avatar",
+            export_animations=asset_id == "avatar",
             export_extras=True,
             export_cameras=False,
             export_lights=False,
@@ -461,7 +580,7 @@ def main():
             export_draco_normal_quantization=10,
             export_draco_texcoord_quantization=12,
         )
-        verify_glb_attributes(out_file)
+        verify_glb_attributes(out_file, asset_id)
         records.append(
             {
                 "id": asset_id,

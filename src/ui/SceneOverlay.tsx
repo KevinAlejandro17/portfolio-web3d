@@ -1,10 +1,17 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { CameraMode } from "../scene/input";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MutableRefObject,
+} from "react";
+import type { CameraMode, VirtualControlState } from "../scene/input";
 import type { LightingPreset } from "../scene/lighting";
 import Icon from "./Icon";
 import { ZONES, type ZoneId } from "../scene/world";
 import { ZONE_DESTINATIONS } from "./routes";
 import SiteNavigation from "./SiteNavigation";
+import VirtualJoystick from "./VirtualJoystick";
 
 const Chevron = ({ back = false }: { back?: boolean }) => (
   <svg
@@ -110,25 +117,34 @@ function Tour({
 export default function SceneOverlay({
   focus,
   onFocus,
+  nearbyZone = null,
   onBack,
   onReset,
   mode,
   onModeChange,
   lighting,
   onLightingChange,
+  debugPhysics = false,
+  onToggleDebugPhysics,
+  virtualInputRef,
 }: {
   focus: ZoneId | null;
   onFocus: (zone: ZoneId | null) => void;
+  nearbyZone?: ZoneId | null;
   onBack: () => void;
   onReset: () => void;
   mode: CameraMode;
   onModeChange: (mode: CameraMode) => void;
   lighting: LightingPreset;
   onLightingChange: (preset: LightingPreset) => void;
+  debugPhysics?: boolean;
+  onToggleDebugPhysics?: () => void;
+  virtualInputRef?: MutableRefObject<VirtualControlState>;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const active = ZONES.find((zone) => zone.id === focus);
+  const nearby = ZONES.find((zone) => zone.id === nearbyZone);
   useEffect(() => {
     document.title = "El mundo de Kevin · Portafolio 3D";
     title.current?.focus();
@@ -139,6 +155,12 @@ export default function SceneOverlay({
         `Parada ${active.number} de ${ZONES.length}: ${active.label}. ${active.tagline}`,
       );
   }, [active]);
+  useEffect(() => {
+    if (nearby)
+      setAnnouncement(
+        `Llegaste a la zona ${nearby.number}: ${nearby.label}. Puedes entrar o seguir explorando.`,
+      );
+  }, [nearby]);
   return (
     <>
       <header className="scene-header">
@@ -172,6 +194,26 @@ export default function SceneOverlay({
         <a href="#mapa">Ver mapa</a>
         <span>Toca una zona del mundo para acercarte</span>
       </aside>
+      {mode === "third-person" && nearby && (
+        <aside
+          className="zone-sensor-banner"
+          data-sensor-zone={nearby.id}
+          style={{ "--zone": nearby.color } as CSSProperties}
+          aria-label={`Zona cercana: ${nearby.label}`}
+        >
+          <span className="sensor-dot" aria-hidden="true" />
+          <div>
+            <small>SENSOR DE ZONA · {nearby.number}</small>
+            <strong>{nearby.label}</strong>
+          </div>
+          <a className="sensor-cta" href={ZONE_DESTINATIONS[nearby.id]}>
+            Abrir {nearby.label}
+          </a>
+        </aside>
+      )}
+      {mode === "third-person" && virtualInputRef && (
+        <VirtualJoystick virtualInputRef={virtualInputRef} />
+      )}
       <div className="scene-toolbar">
         <div className="toolbar-controls">
           <label className="camera-mode">
@@ -198,6 +240,16 @@ export default function SceneOverlay({
               <option value="evening">Atardecer</option>
             </select>
           </label>
+          {onToggleDebugPhysics && (
+            <button
+              type="button"
+              className={`debug-toggle${debugPhysics ? " is-active" : ""}`}
+              aria-pressed={debugPhysics}
+              onClick={onToggleDebugPhysics}
+            >
+              Ver colliders
+            </button>
+          )}
         </div>
         <details className="camera-help">
           <summary id="camera-help">Controles de la cámara</summary>
@@ -211,10 +263,13 @@ export default function SceneOverlay({
               </>
             ) : (
               <>
-                <span>Enfoca el mundo y usa WASD o flechas para caminar.</span>
                 <span>
-                  La cámara sigue al avatar. Cambia a Orbital para girar o usar
-                  zoom. En móvil puedes usar los destinos HTML.
+                  Enfoca el mundo y usa WASD o flechas para caminar, Shift para
+                  correr y Espacio para saltar.
+                </span>
+                <span>
+                  Arrastra en el lienzo o usa Q / E para rotar la cámara (rueda
+                  para zoom). En móvil usa la palanca táctil o los destinos HTML.
                 </span>
               </>
             )}

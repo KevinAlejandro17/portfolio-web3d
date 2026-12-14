@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MutableRefObject,
 } from "react";
 import { Canvas } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
@@ -13,7 +14,7 @@ import { SceneUnavailable } from "../ui/SceneBoundary";
 import SceneCamera from "./SceneCamera";
 import SceneEnvironment from "./SceneEnvironment";
 import Ground from "./Ground";
-import type { CameraMode } from "./input";
+import type { CameraMode, VirtualControlState } from "./input";
 import type { LightingPreset } from "./lighting";
 const PhysicsWorld = lazy(() => import("./PhysicsWorld"));
 import SceneAssets, { clearFailedModels, preloadModels } from "./SceneAssets";
@@ -46,12 +47,22 @@ export default function PortfolioCanvas({
   preset = "daylight",
   focus,
   onFocus,
+  debugPhysics = false,
+  nearbyZone = null,
+  virtualInputRef,
+  onZoneEnter,
+  onZoneExit,
 }: {
   resetVersion: number;
   mode: CameraMode;
   preset?: LightingPreset;
   focus: ZoneId | null;
   onFocus: (zone: ZoneId | null) => void;
+  debugPhysics?: boolean;
+  nearbyZone?: ZoneId | null;
+  virtualInputRef: MutableRefObject<VirtualControlState>;
+  onZoneEnter?: (zone: ZoneId) => void;
+  onZoneExit?: (zone: ZoneId) => void;
 }) {
   const [hovered, setHovered] = useState<ZoneId | null>(null);
   const [arrived, setArrived] = useState(false);
@@ -111,6 +122,8 @@ export default function PortfolioCanvas({
       className="canvas-container"
       ref={observeContext}
       data-lighting-preset={preset}
+      data-active-sensor={nearbyZone ?? "none"}
+      data-physics-debug={String(debugPhysics)}
       aria-label="Mundo 3D del portafolio"
     >
       <Canvas
@@ -122,7 +135,14 @@ export default function PortfolioCanvas({
         <SceneEnvironment preset={preset} />
         <Ground />
         <Suspense fallback={null}>
-          <PhysicsWorld mode={mode} resetVersion={resetVersion} />
+          <PhysicsWorld
+            mode={mode}
+            resetVersion={resetVersion}
+            debug={debugPhysics}
+            virtualInputRef={virtualInputRef}
+            onZoneEnter={onZoneEnter}
+            onZoneExit={onZoneExit}
+          />
         </Suspense>
         <SceneAssets
           key={assetVersion}
