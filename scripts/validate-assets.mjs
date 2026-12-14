@@ -7,6 +7,7 @@ import { KHRDracoMeshCompression } from "@gltf-transform/extensions";
 import draco3d from "draco3dgltf";
 import { PNG } from "pngjs";
 import { Matrix4, Quaternion, Vector3, Box3 } from "three";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 
 // Khronos gltf-validator: npm install --prefix work/validation-tools gltf-validator
 let validator;
@@ -44,6 +45,34 @@ for (const file of [
 ]) {
   const st = await stat(path.resolve("public/draco", file));
   assert.ok(st.size > 0, `Local Draco file empty or missing: public/draco/${file}`);
+}
+
+// 1b. Validate local Radiance RGBE (.hdr) IBL maps
+const envReports = [];
+for (const envName of ["daylight.hdr", "evening.hdr"]) {
+  const envPath = path.resolve("public/assets/env", envName);
+  const envBuf = await readFile(envPath);
+  const headerText = envBuf.subarray(0, 512).toString("ascii");
+  assert.ok(headerText.startsWith("#?RADIANCE"), `${envName}: missing #?RADIANCE header`);
+  assert.ok(
+    headerText.includes("FORMAT=32-bit_rle_rgbe"),
+    `${envName}: missing FORMAT=32-bit_rle_rgbe`,
+  );
+  const arrayBuf = envBuf.buffer.slice(
+    envBuf.byteOffset,
+    envBuf.byteOffset + envBuf.byteLength,
+  );
+  const parsed = new HDRLoader().parse(arrayBuf);
+  assert.ok(parsed.width >= 128 && parsed.height >= 64, `${envName}: invalid dimensions`);
+  for (let i = 0; i < parsed.data.length; i++) {
+    assert.ok(Number.isFinite(parsed.data[i]), `${envName}: non-finite HDR pixel`);
+  }
+  envReports.push({
+    file: `env/${envName}`,
+    width: parsed.width,
+    height: parsed.height,
+    bytes: envBuf.length,
+  });
 }
 
 const manifest = JSON.parse(
@@ -336,12 +365,13 @@ for (const asset of manifest.assets) {
 
 await writeFile(
   "work/asset-validation.json",
-  JSON.stringify({ textures: textureReports, assets: reports }, null, 2),
+  JSON.stringify({ environments: envReports, textures: textureReports, assets: reports }, null, 2),
 );
 
 console.log(
   JSON.stringify(
     {
+      environments: envReports,
       textures: textureReports,
       assets: reports.map(
         ({ id, bytes, uncompressedBytes, triangles, quads, skinJoints, animations, bounds, validation }) => ({

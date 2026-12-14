@@ -127,12 +127,12 @@ export default function PortfolioCanvas({
       aria-label="Mundo 3D del portafolio"
     >
       <Canvas
-        shadows
+        shadows="percentage"
         dpr={[1, 1.5]}
         gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
       >
         <SceneCamera />
-        <SceneEnvironment preset={preset} />
+        <SceneEnvironment preset={preset} focus={focus} />
         <Ground />
         <Suspense fallback={null}>
           <PhysicsWorld

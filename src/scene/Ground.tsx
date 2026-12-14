@@ -7,6 +7,7 @@ import {
   DodecahedronGeometry,
   InstancedMesh,
   Mesh,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   Object3D,
   RingGeometry,
@@ -23,18 +24,18 @@ const skipRaycast = (group: Object3D | null) => {
 };
 
 // Shared, module-level geometry keeps the decorative props cheap.
+// Matte landscape surfaces use MeshLambertMaterial to avoid redundant per-pixel PMREM/LTC work across 1.4M background pixels.
 const trunk = new CylinderGeometry(0.08, 0.12, 0.7, 6);
 const foliage = new ConeGeometry(0.65, 1.45, 7);
 const rock = new DodecahedronGeometry(0.36, 0);
-const trunkMaterial = new MeshStandardMaterial({ color: "#8a6f55", roughness: 1 });
-const rockMaterial = new MeshStandardMaterial({
+const trunkMaterial = new MeshLambertMaterial({ color: "#8a6f55" });
+const rockMaterial = new MeshLambertMaterial({
   color: "#cfc6b0",
-  roughness: 0.95,
   flatShading: true,
 });
 const leafMaterials = ["#7f9a7d", "#6a8c72", "#93ad8a"].map(
   (color) =>
-    new MeshStandardMaterial({ color, roughness: 0.9, flatShading: true }),
+    new MeshLambertMaterial({ color, flatShading: true }),
 );
 
 // [x, z, scale] — kept along the outer rim of the 30 × 26 island so platforms, sightlines and walkways stay clear.
@@ -128,7 +129,7 @@ function TreesAndRocks() {
 
   return (
     <>
-      <instancedMesh ref={trunkRef} args={[trunk, trunkMaterial, TREES.length]} castShadow />
+      <instancedMesh ref={trunkRef} args={[trunk, trunkMaterial, TREES.length]} />
       {[0, 1, 2].map((g) => (
         <instancedMesh
           key={`low-${g}`}
@@ -145,7 +146,7 @@ function TreesAndRocks() {
           args={[foliage, leafMaterials[g], topCounts[g]]}
         />
       ))}
-      <instancedMesh ref={rockRef} args={[rock, rockMaterial, ROCKS.length]} castShadow receiveShadow />
+      <instancedMesh ref={rockRef} args={[rock, rockMaterial, ROCKS.length]} receiveShadow />
     </>
   );
 }
@@ -201,7 +202,7 @@ function Walkways() {
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, tiles.length]} receiveShadow>
       <boxGeometry args={[0.5, 0.08, 0.5]} />
-      <meshStandardMaterial color="#f6efe0" roughness={0.88} />
+      <meshLambertMaterial color="#f6efe0" />
     </instancedMesh>
   );
 }
@@ -215,7 +216,7 @@ function CurvedBench({ x, z }: { x: number; z: number }) {
       {[-0.5, 0.5].map((lx) => (
         <mesh key={lx} position={[lx, 0.2, 0.05]} castShadow>
           <boxGeometry args={[0.18, 0.36, 0.38]} />
-          <meshStandardMaterial color="#193b36" roughness={0.75} />
+          <meshLambertMaterial color="#193b36" />
         </mesh>
       ))}
       {segments.map((s, i) => (
@@ -226,11 +227,11 @@ function CurvedBench({ x, z }: { x: number; z: number }) {
         >
           <mesh>
             <boxGeometry args={[0.52, 0.14, 0.46]} />
-            <meshStandardMaterial color="#f4ecda" roughness={0.82} />
+            <meshLambertMaterial color="#f4ecda" />
           </mesh>
           <mesh position={[0, 0.18, -0.18]}>
             <boxGeometry args={[0.52, 0.24, 0.08]} />
-            <meshStandardMaterial color="#193b36" roughness={0.7} />
+            <meshLambertMaterial color="#193b36" />
           </mesh>
         </group>
       ))}
@@ -308,26 +309,26 @@ function Plaza() {
     <group name="plaza">
       {/* Outer stepped terrace (radius 4.2m, diameter 8.4m) */}
       <mesh position={[0, -0.03, 0]} receiveShadow>
-        <cylinderGeometry args={[4.2, 4.38, 0.14, 64]} />
-        <meshStandardMaterial color="#ebe3cd" roughness={0.88} />
+        <cylinderGeometry args={[4.2, 4.38, 0.14, 40]} />
+        <meshLambertMaterial color="#ebe3cd" />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.042, 0]} receiveShadow>
-        <ringGeometry args={[4.02, 4.2, 64]} />
-        <meshStandardMaterial color="#c9bea2" roughness={0.9} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.042, 0]}>
+        <ringGeometry args={[4.02, 4.2, 40]} />
+        <meshLambertMaterial color="#c9bea2" />
       </mesh>
       {/* Inner upper stone dais */}
       <mesh position={[0, 0.05, 0]} receiveShadow>
-        <cylinderGeometry args={[3.2, 3.35, 0.08, 64]} />
-        <meshStandardMaterial color="#f5efe1" roughness={0.85} />
+        <cylinderGeometry args={[3.2, 3.35, 0.08, 40]} />
+        <meshLambertMaterial color="#f5efe1" />
       </mesh>
       {/* Cartographic meridian rings */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.093, 0]}>
-        <ringGeometry args={[2.8, 2.86, 72]} />
-        <meshStandardMaterial color="#465a4f" roughness={0.8} />
+        <ringGeometry args={[2.8, 2.86, 48]} />
+        <meshLambertMaterial color="#465a4f" />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.093, 0]}>
-        <ringGeometry args={[1.78, 1.84, 64]} />
-        <meshStandardMaterial color="#9fb0a2" roughness={0.8} />
+        <ringGeometry args={[1.78, 1.84, 40]} />
+        <meshLambertMaterial color="#9fb0a2" />
       </mesh>
       {/* Zone compass arcs */}
       {arcs.map(({ zone, geometry }) => (
@@ -348,11 +349,11 @@ function Plaza() {
       {/* Central planter (r = 1.6m) matching single CylinderCollider args={[0.3, 1.55]} */}
       <mesh position={[0, 0.19, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[1.6, 1.66, 0.28, 48]} />
-        <meshStandardMaterial color="#d9cfba" roughness={0.85} />
+        <meshLambertMaterial color="#d9cfba" />
       </mesh>
       <mesh position={[0, 0.21, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[1.46, 1.48, 0.3, 48]} />
-        <meshStandardMaterial color="#6e9072" roughness={0.82} />
+        <meshLambertMaterial color="#6e9072" />
       </mesh>
       {[
         [-1.02, -0.62, 0.24],
@@ -362,7 +363,7 @@ function Plaza() {
       ].map(([sx, sz, sr], idx) => (
         <mesh key={idx} position={[sx, 0.38, sz]} castShadow>
           <dodecahedronGeometry args={[sr, 0]} />
-          <meshStandardMaterial color={idx % 2 ? "#7fa083" : "#90ad8b"} roughness={0.88} flatShading />
+          <meshLambertMaterial color={idx % 2 ? "#7fa083" : "#90ad8b"} flatShading />
         </mesh>
       ))}
       {/* Tall central lighthouse monument (~3.4m) */}
@@ -381,12 +382,12 @@ function Plaza() {
       {[0.92, 1.65, 2.34].map((y) => (
         <mesh key={y} position={[0, y, 0]} castShadow>
           <cylinderGeometry args={[0.28, 0.28, 0.08, 12]} />
-          <meshStandardMaterial color="#d9ba71" roughness={0.4} metalness={0.45} />
+          <meshStandardMaterial color="#d9ba71" roughness={0.26} metalness={0.72} />
         </mesh>
       ))}
       <mesh position={[0, 2.48, 0]} castShadow>
         <cylinderGeometry args={[0.38, 0.24, 0.14, 8]} />
-        <meshStandardMaterial color="#193b36" roughness={0.5} metalness={0.25} />
+        <meshStandardMaterial color="#193b36" roughness={0.42} metalness={0.35} />
       </mesh>
       {/* Floating crystal inside Drei Float (peak ~3.45m) */}
       <group position={[0, 3.04, 0]}>
@@ -410,7 +411,7 @@ function Plaza() {
         </Float>
         <mesh ref={astrolabe} rotation={[Math.PI / 3, 0, 0]}>
           <torusGeometry args={[0.62, 0.032, 10, 36]} />
-          <meshStandardMaterial color="#d9ba71" roughness={0.38} metalness={0.55} />
+          <meshStandardMaterial color="#d9ba71" roughness={0.22} metalness={0.8} />
         </mesh>
       </group>
       {/* Carved 3D plaza nameplate */}
@@ -424,11 +425,11 @@ function Plaza() {
             font={FONT_3D_URL}
             size={0.17}
             height={0.04}
-            curveSegments={4}
+            curveSegments={2}
             bevelEnabled
             bevelThickness={0.01}
             bevelSize={0.008}
-            bevelSegments={2}
+            bevelSegments={1}
             raycast={NOOP_RAYCAST}
           >
             ATLAS 3D
@@ -454,25 +455,25 @@ function Gate() {
         <group key={x} position={[x, 0, 0]}>
           <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.48, 0.4, 0.48]} />
-            <meshStandardMaterial color="#d9cfba" roughness={0.85} />
+            <meshLambertMaterial color="#d9cfba" />
           </mesh>
           <mesh position={[0, 2.15, 0]} castShadow>
             <boxGeometry args={[0.24, 3.9, 0.24]} />
-            <meshStandardMaterial color="#193b36" roughness={0.6} />
+            <meshLambertMaterial color="#193b36" />
           </mesh>
         </group>
       ))}
       <mesh position={[0, 4.18, 0]} castShadow>
         <boxGeometry args={[4.2, 0.24, 0.36]} />
-        <meshStandardMaterial color="#b55e3d" roughness={0.6} />
+        <meshLambertMaterial color="#b55e3d" />
       </mesh>
       <mesh position={[0, 3.86, 0]}>
         <boxGeometry args={[3.5, 0.1, 0.18]} />
-        <meshStandardMaterial color="#193b36" roughness={0.6} />
+        <meshLambertMaterial color="#193b36" />
       </mesh>
       <mesh position={[0, 4.54, 0]} castShadow>
         <boxGeometry args={[3.2, 0.44, 0.22]} />
-        <meshStandardMaterial color="#193b36" roughness={0.6} />
+        <meshLambertMaterial color="#193b36" />
       </mesh>
       <Suspense fallback={null}>
         <Center position={[0, 4.54, 0.14]}>
@@ -480,15 +481,15 @@ function Gate() {
             font={FONT_3D_URL}
             size={0.22}
             height={0.04}
-            curveSegments={4}
+            curveSegments={2}
             bevelEnabled
             bevelThickness={0.01}
             bevelSize={0.008}
-            bevelSegments={2}
+            bevelSegments={1}
             raycast={NOOP_RAYCAST}
           >
             BIENVENIDA
-            <meshStandardMaterial color="#faf8f1" roughness={0.45} />
+            <meshLambertMaterial color="#faf8f1" />
           </Text3D>
         </Center>
       </Suspense>
@@ -507,40 +508,39 @@ export default function Ground() {
           receiveShadow
         >
           <boxGeometry args={[wall.half[0] * 2, 0.18, wall.half[2] * 2]} />
-          <meshStandardMaterial color="#678266" roughness={0.92} />
+          <meshLambertMaterial color="#678266" />
         </mesh>
       ))}
       <RoundedBox
         args={[30, 0.6, 26]}
         radius={0.24}
-        smoothness={2}
-        bevelSegments={2}
+        smoothness={1}
+        bevelSegments={1}
         position={[0, -0.4, 0]}
-        receiveShadow
       >
-        <meshStandardMaterial color="#d4cab2" roughness={0.95} />
+        <meshLambertMaterial color="#d4cab2" />
       </RoundedBox>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.095, 0]} receiveShadow>
         <planeGeometry args={[28.4, 24.4]} />
-        <meshStandardMaterial color="#a8bc9c" roughness={1} />
+        <meshLambertMaterial color="#a8bc9c" />
       </mesh>
       <RoundedBox
         args={[28.6, 0.85, 24.6]}
         radius={0.32}
-        smoothness={2}
-        bevelSegments={2}
+        smoothness={1}
+        bevelSegments={1}
         position={[0, -1.12, 0]}
       >
-        <meshStandardMaterial color="#cdb995" roughness={1} />
+        <meshLambertMaterial color="#cdb995" />
       </RoundedBox>
       <RoundedBox
         args={[26.8, 0.7, 22.8]}
         radius={0.28}
-        smoothness={2}
-        bevelSegments={2}
+        smoothness={1}
+        bevelSegments={1}
         position={[0, -1.88, 0]}
       >
-        <meshStandardMaterial color="#b49c78" roughness={1} />
+        <meshLambertMaterial color="#b49c78" />
       </RoundedBox>
       <mesh
         position={[0, -4.9, 0]}
@@ -548,15 +548,15 @@ export default function Ground() {
         scale={[1, 1, 0.86]}
       >
         <coneGeometry args={[17.8, 5.4, 4, 1]} />
-        <meshStandardMaterial color="#9f8865" roughness={1} flatShading />
+        <meshLambertMaterial color="#9f8865" flatShading />
       </mesh>
       <mesh position={[3.4, -6.2, -2.2]} rotation={[Math.PI, 0.35, 0]}>
         <coneGeometry args={[4.2, 4.0, 5, 1]} />
-        <meshStandardMaterial color="#8e7859" roughness={1} flatShading />
+        <meshLambertMaterial color="#8e7859" flatShading />
       </mesh>
       <mesh position={[-4.2, -5.8, 2.6]} rotation={[Math.PI, -0.45, 0]}>
         <coneGeometry args={[3.4, 3.2, 5, 1]} />
-        <meshStandardMaterial color="#968060" roughness={1} flatShading />
+        <meshLambertMaterial color="#968060" flatShading />
       </mesh>
       <Walkways />
       <Plaza />

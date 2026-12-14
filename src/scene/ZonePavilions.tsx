@@ -59,11 +59,11 @@ export function AboutPavilion({
       <group position={[0, 0.08, -0.65]}>
         <mesh position={[0, 0.09, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[1.25, 1.38, 0.18, 36]} />
-          <meshStandardMaterial color="#e7ebdf" roughness={0.85} />
+          <meshLambertMaterial color="#e7ebdf" />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.185, 0]}>
           <ringGeometry args={[1.05, 1.22, 36]} />
-          <meshStandardMaterial color="#6a9e8d" roughness={0.6} />
+          <meshLambertMaterial color="#6a9e8d" />
         </mesh>
         <group position={[0, 0.18, 0]} scale={1.35}>
           {children}
@@ -87,20 +87,20 @@ export function AboutPavilion({
         >
           <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.92, 0.16, 0.72]} />
-            <meshStandardMaterial color="#d9cfba" roughness={0.85} />
+            <meshLambertMaterial color="#d9cfba" />
           </mesh>
           <mesh position={[0, 0.78, 0]} castShadow>
             <boxGeometry args={[0.22, 1.32, 0.22]} />
-            <meshStandardMaterial color="#193b36" roughness={0.6} />
+            <meshLambertMaterial color="#193b36" />
           </mesh>
           <group position={[0, 1.5, 0.06]} rotation={[-0.36, 0, 0]}>
             <mesh castShadow>
               <boxGeometry args={[1.25, 0.78, 0.1]} />
-              <meshStandardMaterial color="#193b36" roughness={0.6} />
+              <meshLambertMaterial color="#193b36" />
             </mesh>
             <mesh position={[0, 0, 0.06]}>
               <boxGeometry args={[1.1, 0.64, 0.03]} />
-              <meshStandardMaterial color="#fdfcf7" roughness={0.9} />
+              <meshLambertMaterial color="#fdfcf7" />
             </mesh>
             <Suspense fallback={null}>
               <Text
@@ -146,13 +146,12 @@ export function AboutPavilion({
             >
               <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
                 <boxGeometry args={[0.92, 0.2, 0.92]} />
-                <meshStandardMaterial color="#d9cfba" roughness={0.85} />
+                <meshLambertMaterial color="#d9cfba" />
               </mesh>
               <mesh position={[0, 1.05, 0]} castShadow receiveShadow>
                 <boxGeometry args={[0.66, 1.7, 0.42]} />
-                <meshStandardMaterial
+                <meshLambertMaterial
                   color={isSelected || activeZone ? "#2d5548" : "#193b36"}
-                  roughness={0.62}
                 />
               </mesh>
               <mesh position={[0, 1.98, 0]} castShadow>
@@ -262,7 +261,7 @@ export function ProjectsPavilion({
           {[-0.85, 0.85].map((x) => (
             <mesh key={x} position={[x, 0.45, 0]} castShadow>
               <boxGeometry args={[0.14, 0.9, 0.14]} />
-              <meshStandardMaterial color="#d9ba71" roughness={0.45} metalness={0.35} />
+              <meshStandardMaterial color="#d9ba71" roughness={0.3} metalness={0.62} />
             </mesh>
           ))}
           <mesh position={[0, 1.44, 0]} castShadow receiveShadow>
@@ -296,11 +295,11 @@ export function ProjectsPavilion({
         >
           <mesh position={[0, 0.6, 0]} castShadow>
             <cylinderGeometry args={[0.09, 0.12, 1.2, 12]} />
-            <meshStandardMaterial color="#193b36" roughness={0.55} />
+            <meshLambertMaterial color="#193b36" />
           </mesh>
           <mesh position={[0, 1.45, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.66, 0.66, 0.1, 32]} />
-            <meshStandardMaterial color="#faf8f1" roughness={0.8} />
+            <cylinderGeometry args={[0.66, 0.66, 0.1, 24]} />
+            <meshLambertMaterial color="#faf8f1" />
           </mesh>
           <Suspense fallback={null}>
             <Svg
@@ -343,19 +342,19 @@ export function ProjectsPavilion({
             >
               <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
                 <cylinderGeometry args={[0.48, 0.56, 0.2, 16]} />
-                <meshStandardMaterial color="#d9cfba" roughness={0.85} />
+                <meshLambertMaterial color="#d9cfba" />
               </mesh>
               <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
                 <boxGeometry args={[0.62, 1.05, 0.52]} />
-                <meshStandardMaterial color="#193b36" roughness={0.62} />
+                <meshLambertMaterial color="#193b36" />
               </mesh>
               <mesh position={[0, 1.3, 0]} rotation={[-0.25, 0, 0]} castShadow>
                 <boxGeometry args={[0.78, 0.34, 0.56]} />
                 <meshStandardMaterial
                   color="#738fba"
                   emissive="#738fba"
-                  emissiveIntensity={isSelected ? 0.5 : 0.18}
-                  roughness={0.45}
+                  emissiveIntensity={isSelected ? 0.45 : 0.14}
+                  roughness={0.78}
                 />
               </mesh>
               <Suspense fallback={null}>
@@ -440,11 +439,11 @@ function SkillOrbPillar({
       >
         <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.56, 0.66, 0.2, 20]} />
-          <meshStandardMaterial color="#d9cfba" roughness={0.85} />
+          <meshLambertMaterial color="#d9cfba" />
         </mesh>
         <mesh position={[0, 0.68, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.38, 0.44, 0.96, 16]} />
-          <meshStandardMaterial color="#193b36" roughness={0.58} />
+          <meshLambertMaterial color="#193b36" />
         </mesh>
         <Suspense fallback={null}>
           <Text
@@ -483,8 +482,8 @@ function SkillOrbPillar({
                   color="#d9ba71"
                   emissive="#d89477"
                   emissiveIntensity={selected ? 0.45 : 0.1}
-                  roughness={0.38}
-                  metalness={0.4}
+                  roughness={0.28}
+                  metalness={0.68}
                 />
               </mesh>
             </group>
@@ -574,11 +573,11 @@ export function ContactPavilion({
         >
           <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.45, 0.54, 0.2, 16]} />
-            <meshStandardMaterial color="#d9cfba" roughness={0.85} />
+            <meshLambertMaterial color="#d9cfba" />
           </mesh>
           <mesh position={[0, 0.68, 0]} castShadow>
             <boxGeometry args={[0.24, 1.0, 0.24]} />
-            <meshStandardMaterial color="#193b36" roughness={0.58} />
+            <meshLambertMaterial color="#193b36" />
           </mesh>
           <mesh position={[0, 1.38, 0]} castShadow receiveShadow>
             <boxGeometry args={[1.38, 0.88, 0.56]} />
@@ -586,16 +585,16 @@ export function ContactPavilion({
           </mesh>
           <mesh position={[0, 1.38, 0.3]}>
             <boxGeometry args={[1.12, 0.66, 0.05]} />
-            <meshStandardMaterial color="#faf8f1" roughness={0.85} />
+            <meshLambertMaterial color="#faf8f1" />
           </mesh>
           <group ref={envelopeFlap} position={[0, 1.52, 0.33]}>
             <mesh position={[0, 0.12, 0]} castShadow>
               <boxGeometry args={[1.08, 0.36, 0.04]} />
-              <meshStandardMaterial color="#efe7d2" roughness={0.82} />
+              <meshLambertMaterial color="#efe7d2" />
             </mesh>
             <mesh position={[0, -0.04, 0.03]}>
               <cylinderGeometry args={[0.11, 0.11, 0.04, 16]} />
-              <meshStandardMaterial color="#b55e3d" roughness={0.5} />
+              <meshLambertMaterial color="#b55e3d" />
             </mesh>
           </group>
           <Suspense fallback={null}>
@@ -631,21 +630,21 @@ export function ContactPavilion({
         >
           <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.42, 0.52, 0.2, 16]} />
-            <meshStandardMaterial color="#d9cfba" roughness={0.85} />
+            <meshLambertMaterial color="#d9cfba" />
           </mesh>
           <mesh position={[0, 1.38, 0]} castShadow>
             <cylinderGeometry args={[0.1, 0.13, 2.45, 12]} />
-            <meshStandardMaterial color="#193b36" roughness={0.55} />
+            <meshLambertMaterial color="#193b36" />
           </mesh>
           <mesh position={[0, 2.68, 0]} castShadow>
             <octahedronGeometry args={[0.18, 0]} />
-            <meshStandardMaterial color="#d9ba71" roughness={0.4} metalness={0.35} />
+            <meshStandardMaterial color="#d9ba71" roughness={0.28} metalness={0.65} />
           </mesh>
           {/* Blade 1: GitHub */}
           <group position={[0.1, 2.24, 0.08]} rotation={[0, 0.24, 0]}>
             <mesh castShadow>
               <boxGeometry args={[1.68, 0.3, 0.09]} />
-              <meshStandardMaterial color="#193b36" roughness={0.55} />
+              <meshLambertMaterial color="#193b36" />
             </mesh>
             <Suspense fallback={null}>
               <Text
@@ -662,7 +661,7 @@ export function ContactPavilion({
           <group position={[-0.08, 1.7, 0.08]} rotation={[0, 0.36, 0]}>
             <mesh castShadow>
               <boxGeometry args={[1.45, 0.28, 0.09]} />
-              <meshStandardMaterial color="#e7ebdf" roughness={0.78} />
+              <meshLambertMaterial color="#e7ebdf" />
             </mesh>
             <Suspense fallback={null}>
               <Text
@@ -679,7 +678,7 @@ export function ContactPavilion({
           <group position={[0.06, 1.16, 0.08]} rotation={[0, 0.18, 0]}>
             <mesh castShadow>
               <boxGeometry args={[1.45, 0.28, 0.09]} />
-              <meshStandardMaterial color="#e7ebdf" roughness={0.78} />
+              <meshLambertMaterial color="#e7ebdf" />
             </mesh>
             <Suspense fallback={null}>
               <Text

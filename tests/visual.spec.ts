@@ -51,3 +51,58 @@ test("desktop, mobile and landscape reading screens and camera modes remain oper
     ).toBe(width);
   }
 });
+
+test("lighting presets load local HDRIs without external CDNs and render daylight and starry evening scenes", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  const errors: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/#exploracion");
+  await expect(page.locator("[data-asset][data-state=ready]")).toHaveCount(4);
+  await expect(page.locator("[data-loading-progress]")).toHaveAttribute(
+    "data-loading-progress",
+    "100",
+  );
+  await expect(page.locator(".world-labels.is-ready")).toBeVisible();
+
+  const container = page.locator(".canvas-container");
+  await expect(container).toHaveAttribute("data-lighting-preset", "daylight");
+  expect(requests.some((url) => url.includes("/assets/env/daylight.hdr"))).toBe(
+    true,
+  );
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: "work/scene-desktop.png" });
+
+  await page.getByLabel("Ambiente de luz").selectOption("evening");
+  await expect(container).toHaveAttribute("data-lighting-preset", "evening");
+  await expect
+    .poll(() =>
+      requests.some((url) => url.includes("/assets/env/evening.hdr")),
+    )
+    .toBe(true);
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: "work/scene-evening.png" });
+
+  await page.getByRole("button", { name: /Iniciar recorrido/ }).click();
+  const tour = page.getByRole("group", { name: "Recorrido guiado" });
+  await tour.getByRole("button", { name: "Ir a la parada 02: Proyectos" }).click();
+  await expect(tour.getByRole("heading", { level: 2 })).toHaveText(
+    "Proyectos",
+  );
+  await page.waitForTimeout(1650);
+  await page.screenshot({ path: "work/scene-evening-focus.png" });
+
+  await page.getByLabel("Ambiente de luz").selectOption("daylight");
+  await expect(container).toHaveAttribute("data-lighting-preset", "daylight");
+  expect([...new Set(requests.map((url) => new URL(url).origin))]).toEqual([
+    "http://127.0.0.1:4173",
+  ]);
+  expect(errors).toEqual([]);
+});

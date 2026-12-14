@@ -33,6 +33,10 @@ export const ASSETS = [
 export type AssetId = (typeof ASSETS)[number]["id"];
 export type AssetState = "pending" | "ready" | "failed";
 export const DRACO_DECODER_PATH = "/draco/";
+export const ENV_HDR_URLS = {
+  daylight: "/assets/env/daylight.hdr",
+  evening: "/assets/env/evening.hdr",
+} as const;
 export const MATCAP_URL = "/assets/textures/copper-matcap.png";
 export const BAKED_LIGHTMAP_URL = "/assets/textures/baked-lightmap.png";
 export const STONE_DISPLACEMENT_URL = "/assets/textures/stone-displacement.png";

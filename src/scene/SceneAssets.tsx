@@ -391,7 +391,11 @@ function ZoneStage({
           position={[0, -0.01, 0]}
           receiveShadow
         >
-          <meshStandardMaterial color="#f6f0df" roughness={0.9} />
+          {zone.id === "projects" ? (
+            <meshStandardMaterial color="#f6f0df" roughness={0.9} />
+          ) : (
+            <meshLambertMaterial color="#f6f0df" />
+          )}
         </RoundedBox>
         {/* Corner architectural bollards */}
         {[
@@ -403,7 +407,7 @@ function ZoneStage({
           <group key={i} position={[bx, 0.08, bz]}>
             <mesh position={[0, 0.18, 0]}>
               <cylinderGeometry args={[0.1, 0.13, 0.36, 8]} />
-              <meshStandardMaterial color="#193b36" roughness={0.6} />
+              <meshLambertMaterial color="#193b36" />
             </mesh>
             <mesh position={[0, 0.4, 0]}>
               <sphereGeometry args={[0.1, 8, 6]} />
@@ -420,12 +424,12 @@ function ZoneStage({
                 {[-2.15, 2.15].map((px) => (
                   <mesh key={px} position={[px, archHeight / 2, 0]} castShadow>
                     <boxGeometry args={[0.14, archHeight, 0.14]} />
-                    <meshStandardMaterial color="#193b36" roughness={0.6} />
+                    <meshLambertMaterial color="#193b36" />
                   </mesh>
                 ))}
                 <mesh position={[0, archHeight - 0.08, 0]} castShadow>
                   <boxGeometry args={[4.6, 0.44, 0.18]} />
-                  <meshStandardMaterial color="#193b36" roughness={0.58} />
+                  <meshLambertMaterial color="#193b36" />
                 </mesh>
                 <mesh position={[0, archHeight - 0.33, 0]}>
                   <boxGeometry args={[4.4, 0.08, 0.2]} />
@@ -437,15 +441,15 @@ function ZoneStage({
                       font={FONT_3D_URL}
                       size={0.21}
                       height={0.04}
-                      curveSegments={4}
+                      curveSegments={2}
                       bevelEnabled
                       bevelThickness={0.01}
                       bevelSize={0.008}
-                      bevelSegments={2}
+                      bevelSegments={1}
                       raycast={() => {}}
                     >
                       {`${zone.number} · ${zone.label.toUpperCase()}`}
-                      <meshStandardMaterial color="#faf8f1" roughness={0.42} />
+                      <meshLambertMaterial color="#faf8f1" />
                     </Text3D>
                   </Center>
                 </Suspense>

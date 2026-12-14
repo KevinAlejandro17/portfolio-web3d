@@ -1,39 +1,83 @@
-import { Suspense, useMemo, useRef } from "react";
-import { Cloud, Clouds, Sparkles } from "@react-three/drei";
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
+import {
+  Cloud,
+  Clouds,
+  Environment,
+  Sky,
+  Sparkles,
+  Stars,
+  useEnvironment,
+} from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import {
   BackSide,
   Color,
   Float32BufferAttribute,
   Group,
+  MathUtils,
   Mesh,
   Object3D,
+  Points,
+  RectAreaLight as ThreeRectAreaLight,
   SphereGeometry,
 } from "three";
-import { CLOUD_TEXTURE_URL } from "./assets";
+import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
+import { CLOUD_TEXTURE_URL, ENV_HDR_URLS } from "./assets";
 import { LIGHTING_PRESETS, type LightingPreset } from "./lighting";
-import { prefersReducedMotion } from "./world";
+import { ZONES, prefersReducedMotion, type ZoneId } from "./world";
+
+let rectAreaUniformsInitialized = false;
+function ensureRectAreaLightUniforms() {
+  if (rectAreaUniformsInitialized) return;
+  RectAreaLightUniformsLib.init();
+  rectAreaUniformsInitialized = true;
+}
 
 const NOOP_RAYCAST = () => {};
 const skipRaycast = (obj: Object3D | null) => {
   obj?.traverse((child) => {
-    if (child instanceof Mesh) child.raycast = NOOP_RAYCAST;
+    if (child instanceof Mesh || child instanceof Points) {
+      child.raycast = NOOP_RAYCAST;
+    }
   });
 };
 
-/** Vertical gradient dome: cheaper and calmer than an atmospheric sky shader. */
+class EnvironmentErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/** Vertical gradient dome: pairs with <Sky> in daylight and frames <Stars> in evening. */
 function SkyDome({
   top,
   horizon,
   bottom,
+  opacity = 1,
 }: {
   top: string;
   horizon: string;
   bottom: string;
+  opacity?: number;
 }) {
   const geometry = useMemo(() => {
     const radius = 220;
-    const sphere = new SphereGeometry(radius, 32, 24);
+    const sphere = new SphereGeometry(radius, 16, 12);
     const [hi, mid, lo] = [top, horizon, bottom].map((c) => new Color(c));
     const colors: number[] = [];
     const position = sphere.attributes.position;
@@ -48,6 +92,9 @@ function SkyDome({
     sphere.setAttribute("color", new Float32BufferAttribute(colors, 3));
     return sphere;
   }, [top, horizon, bottom]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
   return (
     <mesh geometry={geometry} renderOrder={-1} raycast={NOOP_RAYCAST}>
       <meshBasicMaterial
@@ -56,6 +103,8 @@ function SkyDome({
         fog={false}
         depthWrite={false}
         toneMapped={false}
+        transparent={opacity < 1}
+        opacity={opacity}
       />
     </mesh>
   );
@@ -81,7 +130,7 @@ const CLOUD_CLUSTERS: readonly {
 function AtmosphereClouds({ preset }: { preset: LightingPreset }) {
   const group = useRef<Group>(null);
   const reducedMotion = prefersReducedMotion();
-  const cloudColor = preset === "evening" ? "#f5e3d6" : "#ffffff";
+  const light = LIGHTING_PRESETS[preset];
   useFrame((_, delta) => {
     if (group.current && !reducedMotion) group.current.rotation.y += delta * 0.005;
   });
@@ -93,21 +142,21 @@ function AtmosphereClouds({ preset }: { preset: LightingPreset }) {
       }}
       name="clouds"
     >
-      <Clouds texture={CLOUD_TEXTURE_URL} limit={48} frustumCulled={false}>
+      <Clouds texture={CLOUD_TEXTURE_URL} limit={30} frustumCulled={false}>
         {CLOUD_CLUSTERS.map((cluster) => (
           <Cloud
             key={cluster.seed}
             seed={cluster.seed}
-            segments={8}
+            segments={5}
             position={cluster.position}
             bounds={cluster.bounds}
             scale={cluster.scale}
             volume={cluster.volume}
-            opacity={cluster.opacity}
+            opacity={cluster.opacity * light.cloudOpacityScale}
             fade={16}
             growth={3}
             speed={reducedMotion ? 0 : 0.08}
-            color={cloudColor}
+            color={light.cloudColor}
           />
         ))}
       </Clouds>
@@ -115,19 +164,246 @@ function AtmosphereClouds({ preset }: { preset: LightingPreset }) {
   );
 }
 
+/** Architectural spotlight aimed onto a single pavilion stop. */
+function PavilionSpotLight({
+  position,
+  targetPosition,
+  color,
+  intensity,
+  angle,
+  penumbra,
+  distance,
+}: {
+  position: [number, number, number];
+  targetPosition: [number, number, number];
+  color: string;
+  intensity: number;
+  angle: number;
+  penumbra: number;
+  distance: number;
+}) {
+  const target = useMemo(() => new Object3D(), []);
+  useLayoutEffect(() => {
+    target.position.set(...targetPosition);
+    target.updateMatrixWorld();
+  }, [target, targetPosition]);
+
+  return (
+    <>
+      <primitive object={target} />
+      <spotLight
+        position={position}
+        target={target}
+        color={color}
+        intensity={intensity}
+        angle={angle}
+        penumbra={penumbra}
+        distance={distance}
+        decay={2}
+      />
+    </>
+  );
+}
+
+/** Dynamic hero spotlight tracking either the focused pavilion or the central lighthouse plaza. */
+function FocusSpotLight({
+  focus,
+  baseIntensity,
+}: {
+  focus: ZoneId | null;
+  baseIntensity: number;
+}) {
+  const target = useMemo(() => new Object3D(), []);
+  const spotRef = useRef<{ position: Object3D["position"] } | null>(null);
+  const focusedZone = ZONES.find((zone) => zone.id === focus) ?? null;
+
+  const targetGoal = useMemo<[number, number, number]>(
+    () =>
+      focusedZone
+        ? [focusedZone.position[0], 0.5, focusedZone.position[2]]
+        : [0, 1.2, 0],
+    [focusedZone],
+  );
+  const spotGoal = useMemo<[number, number, number]>(
+    () =>
+      focusedZone
+        ? [
+            focusedZone.position[0] * 0.86,
+            9.4,
+            focusedZone.position[2] + 3.1,
+          ]
+        : [0, 10.2, 3.0],
+    [focusedZone],
+  );
+  const beamColor = useMemo(() => {
+    if (!focusedZone) return "#fff2d6";
+    return `#${new Color("#fff3db").lerp(new Color(focusedZone.color), 0.22).getHexString()}`;
+  }, [focusedZone]);
+
+  useLayoutEffect(() => {
+    if (prefersReducedMotion()) {
+      target.position.set(...targetGoal);
+      target.updateMatrixWorld();
+      spotRef.current?.position.set(...spotGoal);
+    }
+  }, [target, targetGoal, spotGoal]);
+
+  useFrame((_, delta) => {
+    const speed = prefersReducedMotion() ? 60 : 5.5;
+    target.position.x = MathUtils.damp(target.position.x, targetGoal[0], speed, delta);
+    target.position.y = MathUtils.damp(target.position.y, targetGoal[1], speed, delta);
+    target.position.z = MathUtils.damp(target.position.z, targetGoal[2], speed, delta);
+    target.updateMatrixWorld();
+
+    const light = spotRef.current;
+    if (light) {
+      light.position.x = MathUtils.damp(light.position.x, spotGoal[0], speed, delta);
+      light.position.y = MathUtils.damp(light.position.y, spotGoal[1], speed, delta);
+      light.position.z = MathUtils.damp(light.position.z, spotGoal[2], speed, delta);
+    }
+  });
+
+  return (
+    <>
+      <primitive object={target} />
+      <spotLight
+        ref={spotRef as never}
+        position={[0, 10.2, 3.0]}
+        target={target}
+        color={beamColor}
+        intensity={focusedZone ? baseIntensity : baseIntensity * 0.72}
+        angle={focusedZone ? 0.42 : 0.48}
+        penumbra={0.58}
+        distance={26}
+        decay={2}
+      />
+    </>
+  );
+}
+
+/** Area wash illuminating the large screens and pedestals in 02 · Proyectos. */
+function GalleryScreenAreaLight({
+  intensity,
+  color,
+}: {
+  intensity: number;
+  color: string;
+}) {
+  const lightRef = useRef<ThreeRectAreaLight>(null);
+
+  useLayoutEffect(() => {
+    ensureRectAreaLightUniforms();
+    const area = lightRef.current;
+    if (area) {
+      area.lookAt(8.15, 1.4, -6.15);
+      area.updateMatrixWorld();
+    }
+  }, []);
+
+  return (
+    <rectAreaLight
+      ref={lightRef}
+      position={[8.15, 2.2, -4.35]}
+      width={3.2}
+      height={1.5}
+      color={color}
+      intensity={intensity}
+    />
+  );
+}
+
 export default function SceneEnvironment({
   preset = "daylight",
+  focus = null,
 }: {
   preset?: LightingPreset;
+  focus?: ZoneId | null;
 }) {
   const light = LIGHTING_PRESETS[preset];
+  const reducedMotion = prefersReducedMotion();
+
+  // Preload alternate local HDRI lazily once the 3D scene mounts so preset switching is instant.
+  useEffect(() => {
+    useEnvironment.preload({ files: ENV_HDR_URLS.daylight });
+    useEnvironment.preload({ files: ENV_HDR_URLS.evening });
+  }, []);
+
+  const pavilionSpots = useMemo(
+    () =>
+      ZONES.map((zone) => {
+        const tint = `#${new Color("#fff1d6")
+          .lerp(new Color(zone.color), 0.28)
+          .getHexString()}`;
+        return {
+          id: zone.id,
+          color: tint,
+          position: [
+            zone.position[0] * 0.88,
+            8.2,
+            zone.position[2] + 2.8,
+          ] as [number, number, number],
+          target: [zone.position[0], 0.45, zone.position[2]] as [
+            number,
+            number,
+            number,
+          ],
+        };
+      }),
+    [],
+  );
+
   return (
     <>
       <color attach="background" args={[light.horizon]} />
-      <SkyDome top={light.zenith} horizon={light.horizon} bottom={light.nadir} />
+
+      <EnvironmentErrorBoundary>
+        <Suspense fallback={null}>
+          <Environment
+            files={ENV_HDR_URLS[preset]}
+            environmentIntensity={light.environmentIntensity}
+          />
+        </Suspense>
+      </EnvironmentErrorBoundary>
+
+      {preset === "daylight" && light.sky && (
+        <group ref={skipRaycast} renderOrder={-2}>
+          <Sky
+            distance={1000}
+            sunPosition={light.sunPosition}
+            turbidity={light.sky.turbidity}
+            rayleigh={light.sky.rayleigh}
+            mieCoefficient={light.sky.mieCoefficient}
+            mieDirectionalG={light.sky.mieDirectionalG}
+          />
+        </group>
+      )}
+
+      <SkyDome
+        top={light.zenith}
+        horizon={light.horizon}
+        bottom={light.nadir}
+        opacity={preset === "daylight" ? 0.78 : 1}
+      />
+
+      {preset === "evening" && (
+        <group ref={skipRaycast}>
+          <Stars
+            radius={95}
+            depth={45}
+            count={3200}
+            factor={5.2}
+            saturation={0.35}
+            fade
+            speed={reducedMotion ? 0 : 0.55}
+          />
+        </group>
+      )}
+
       <fog attach="fog" args={[light.horizon, 75, 190]} />
       <ambientLight intensity={light.ambient} />
-      <hemisphereLight args={["#fdf8ec", "#a7b79a", light.hemisphere]} />
+      <hemisphereLight
+        args={[light.hemisphereSky, light.hemisphereGround, light.hemisphere]}
+      />
       <directionalLight
         position={light.sunPosition}
         color={light.sunColor}
@@ -143,28 +419,57 @@ export default function SceneEnvironment({
         shadow-normalBias={0.04}
         shadow-radius={3}
       />
-      <directionalLight position={[-16, 10, -14]} color="#cfe3f0" intensity={0.55} />
-      <pointLight position={[-8.0, 4.2, -6.2]} color="#b8e3c8" intensity={light.accents} distance={16} decay={2} />
-      <pointLight position={[8.0, 4.2, -6.2]} color="#bacded" intensity={light.accents} distance={16} decay={2} />
-      {preset === "evening" && (
-        <>
-          <pointLight position={[-8.0, 4.2, 6.2]} color="#f0c7b2" intensity={light.accents * 0.75} distance={15} decay={2} />
-          <pointLight position={[8.0, 4.2, 6.2]} color="#f4dca6" intensity={light.accents * 0.75} distance={15} decay={2} />
-          <pointLight position={[0, 3.6, 0]} color="#ffe1b0" intensity={light.accents * 0.65} distance={14} decay={2} />
-        </>
-      )}
+      <directionalLight
+        position={[-16, 10, -14]}
+        color={light.fillColor}
+        intensity={light.fillIntensity}
+      />
+
+      {/* Overhead architectural spotlights: all 4 pavilions in evening + dynamic focus beacon in both presets */}
+      {preset === "evening" &&
+        pavilionSpots.map((spot) => (
+          <PavilionSpotLight
+            key={spot.id}
+            position={spot.position}
+            targetPosition={spot.target}
+            color={spot.color}
+            intensity={
+              focus === spot.id ? light.pavilionSpot * 1.45 : light.pavilionSpot
+            }
+            angle={0.48}
+            penumbra={0.62}
+            distance={22}
+          />
+        ))}
+      <FocusSpotLight focus={focus} baseIntensity={light.focusSpot} />
+
+      {/* Central lighthouse crystal glow */}
+      <pointLight
+        position={[0, 3.3, 0]}
+        color="#ffdba8"
+        intensity={light.plazaBeacon}
+        distance={16}
+        decay={2}
+      />
+
+      {/* Area light wash in front of the 02 · Proyectos gallery screens */}
+      <GalleryScreenAreaLight
+        intensity={light.rectAreaIntensity}
+        color={light.rectAreaColor}
+      />
+
       <Suspense fallback={null}>
         <AtmosphereClouds preset={preset} />
       </Suspense>
       <group ref={skipRaycast}>
         <Sparkles
-          count={45}
+          count={32}
           scale={[28, 7, 24]}
           position={[0, 3.4, 0]}
           size={2.6}
-          speed={0.22}
-          opacity={0.5}
-          color="#fff3d6"
+          speed={reducedMotion ? 0 : 0.22}
+          opacity={light.sparkleOpacity}
+          color={light.sparkleColor}
           noise={0.7}
         />
       </group>

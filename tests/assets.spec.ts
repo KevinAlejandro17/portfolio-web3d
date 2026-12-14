@@ -12,6 +12,7 @@ test("models are lazy, local, reusable and ready with no browser errors", async 
   });
   await page.goto("/");
   expect(requests.filter((url) => url.endsWith(".glb"))).toHaveLength(0);
+  expect(requests.filter((url) => url.endsWith(".hdr"))).toHaveLength(0);
   expect(requests.some((url) => url.includes("/draco/") || url.endsWith(".wasm"))).toBe(false);
   await page.getByRole("button", { name: "Explorar portafolio" }).click();
   await expect(page.locator("[data-asset][data-state=ready]")).toHaveCount(4);
@@ -29,6 +30,7 @@ test("models are lazy, local, reusable and ready with no browser errors", async 
   expect(requests.some((url) => url.includes("/assets/textures/project-preview.png"))).toBe(true);
   expect(requests.some((url) => url.includes("/assets/icons/portal-emblem.svg"))).toBe(true);
   expect(requests.some((url) => url.includes("/fonts/droid-sans-bold.typeface.json"))).toBe(true);
+  expect(requests.some((url) => url.includes("/assets/env/daylight.hdr"))).toBe(true);
   expect([...new Set(requests.map((url) => new URL(url).origin))]).toEqual([
     "http://127.0.0.1:4173",
   ]);
