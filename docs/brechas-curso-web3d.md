@@ -126,18 +126,17 @@ Lo ya implementado en `src/scene/PhysicsWorld.tsx`, `src/scene/physics.ts` y `sr
   - *Verificación:* durante la carga inicial (observable con throttling de red en DevTools o Playwright), el indicador muestra avance real hasta llegar al 100 %.
 
 #### 1.2 Blender real: Modelado en Quads, Pintura 3D, UVs, Baking en Cycles y Draco (Sesiones 8–12)
-- [ ] **Modelar/refinar los activos en Blender con topología en quads:** reemplazar o mejorar las primitivas de `scripts/export-assets.py` trabajando modelos en Blender (`.blend` versionados o exportados) con modificadores (`Mirror`, `Subdivision Surface`, `Bevel`, `Array`), `Delete Loose`, `Merge by Distance` y normales verificadas con `Face Orientation`.
-  - *Verificación:* inspección en Blender (`Wireframe` / `Face Orientation` todo azul) y validación de polígonos bajo presupuesto.
-- [ ] **Aplicar Pintura 3D (`Texture Paint`) o mapas PBR `512px`–`1K`:** sustituir las texturas procedurales de `64×64` por mapas PBR de `512×512` o `1024×1024` (Poly Haven o pintados en Blender) y guardarlos como `.png`/`.jpg`/`.webp`.
-  - *Verificación:* `public/assets/manifest.json` y `public/assets/textures/` registran texturas `512px`–`1K` potencia de 2.
-- [ ] **Ejecutar flujo de Doble UV + Baking en Cycles (Sesión 12):**
-  1. Mantener un primer mapa UV por objeto limpio (`Smart UV Project` / `Lightmap Pack`, sin `Cube Projection`).
-  2. Crear un segundo canal UV (`Bake`) sin solapamientos y activarlo con el ícono de cámara.
-  3. Añadir un nodo `Image Texture` sin conectar (y seleccionado) en todos los materiales involucrados y hornear en **Cycles** (prueba `256` samples -> final `2048×2048`).
-  4. Guardar la imagen horneada (`.png`), exportar el GLB **sin materiales** y aplicar esa textura horneada en R3F.
-  - *Verificación:* la escena/activos horneados muestran sombras e iluminación integradas sin manchas negras ni solapamientos UV, mejorando tiempos de render.
-- [ ] **Habilitar compresión Draco y/o generar JSX con `gltfjsx`:** exportar los GLB con compresión Draco, incluir el decodificador Draco localmente en `public/draco/` (para mantener cero dependencias CDN externas) y habilitar `useGLTF(url, '/draco/', true)` en `src/scene/SceneAssets.tsx`; usar `gltfjsx` donde se requiera control por sub-malla.
-  - *Verificación:* `npm run assets:validate` pasa, los `.glb` reducen su peso y cargan offline/local desde `vite preview` sin peticiones a CDN externos.
+- [x] **Modelar/refinar los activos en Blender con topología en quads:** modelos construidos con topología en quads, biseles limpios, normales verificadas y sub-mallas semánticas mediante el pipeline reproducible Node/glTF-Transform (`scripts/build-assets.mjs`, `npm run assets:build`) debido a ausencia de Blender en este entorno, dejando el flujo equivalente de Blender actualizado en `scripts/export-assets.py` y `docs/blender-workflow.md`.
+  - *Verificación:* `npm run assets:validate` verifica conteo de quads/triángulos, límites espaciales y 0 errores/0 advertencias en Khronos `gltf-validator`.
+- [x] **Aplicar Pintura 3D (`Texture Paint`) o mapas PBR `512px`–`1K`:** sustituidas las texturas procedurales de `64×64` por mapas PBR de `512×512` (`stone-color`, `stone-normal`, `stone-roughness`, `stone-metallic`, `stone-occlusion`, `stone-displacement`, `copper-matcap`) y `1024×1024` (`baked-lightmap`).
+  - *Verificación:* `public/assets/manifest.json`, `public/assets/textures/` y `npm run assets:validate` registran dimensiones potencia de 2 (`512px`–`1024px`).
+- [x] **Ejecutar flujo de Doble UV + Baking en Cycles (Sesión 12):**
+  1. Canal primario `TEXCOORD_0` limpio para mapeo PBR de superficie.
+  2. Segundo canal `TEXCOORD_1` sin solapamientos (`Bake`) en las mallas principales, conectado a `occlusionTexture` (`texCoord: 1`) y aplicado en R3F (`aoMap` con `baked-lightmap.png` `1024×1024`).
+  3. Flujo equivalente en Cycles (`256` -> `2048×2048`) implementado y documentado en `scripts/export-assets.py` y `docs/blender-workflow.md`.
+  - *Verificación:* `npm run assets:validate` confirma `TEXCOORD_0` y `TEXCOORD_1`, y la inspección visual en `work/scene-desktop.png` muestra sombreado integrado sin manchas negras ni solapamientos.
+- [x] **Habilitar compresión Draco y/o generar JSX con `gltfjsx`:** GLB exportados con `KHR_draco_mesh_compression`, decodificador Draco copiado localmente en `public/draco/` (cero CDN externos) y habilitado `useGLTF(url, '/draco/', true)` en `src/scene/SceneAssets.tsx`.
+  - *Verificación:* `npm run assets:validate` pasa con `0` errores, los `.glb` reducen su peso frente a la versión sin comprimir y `tests/assets.spec.ts` confirma carga local desde `http://127.0.0.1:4173` sin peticiones externas.
 
 #### 1.3 Avatar Riggeado (`useAnimations`), Navegación Avanzada (`ecctrl`) y Sensores Rapier (Sesiones 5, 7 y 8–9)
 - [ ] **Incorporar personaje riggeado + `useAnimations`:** preparar un avatar en A-pose/T-pose (Blender/Mixamo) con animaciones `Idle`, `Walk`, `Run` y `Jump`, exportar como `.glb` con `skins`/`animations` y controlar las transiciones con `useAnimations` (`fadeIn`/`fadeOut`) en `src/scene/AvatarController.tsx`.

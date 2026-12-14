@@ -21,10 +21,12 @@ import {
   Mesh,
   MeshMatcapMaterial,
   MeshStandardMaterial,
+  Object3D,
   SRGBColorSpace,
 } from "three";
 import {
   ASSETS,
+  DRACO_DECODER_PATH,
   FONT_3D_URL,
   MATCAP_URL,
   type AssetId,
@@ -46,9 +48,11 @@ import {
 
 type Report = (id: AssetId, state: AssetState) => void;
 
-// These exports need no Draco decoder. Meshopt decoding is bundled, not fetched from a CDN.
+// Ensure every Draco decode uses the local /draco/ decoder and never hits external CDNs.
+useGLTF.setDecoderPath(DRACO_DECODER_PATH);
+
 export function preloadModels() {
-  ASSETS.forEach((asset) => useGLTF.preload(asset.url, false, true));
+  ASSETS.forEach((asset) => useGLTF.preload(asset.url, DRACO_DECODER_PATH, true));
 }
 
 export function clearFailedModels(ids: AssetId[]) {
@@ -56,6 +60,19 @@ export function clearFailedModels(ids: AssetId[]) {
     useGLTF.clear(asset.url),
   );
   if (ids.includes("skills")) useTexture.clear(MATCAP_URL);
+}
+
+function configureBakedMaterials(mesh: Mesh) {
+  const hasUv1 = Boolean(mesh.geometry.attributes.uv1);
+  const materials = Array.isArray(mesh.material)
+    ? mesh.material
+    : [mesh.material];
+  for (const mat of materials) {
+    if (mat instanceof MeshStandardMaterial && mat.aoMap) {
+      if (hasUv1) mat.aoMap.channel = 1;
+      mat.aoMapIntensity = MathUtils.clamp(mat.aoMapIntensity || 0.62, 0.5, 0.72);
+    }
+  }
 }
 
 function Model({
@@ -67,7 +84,7 @@ function Model({
   report: Report;
   animateIdle?: boolean;
 }) {
-  const { scene } = useGLTF(asset.url, false, true);
+  const { scene } = useGLTF(asset.url, DRACO_DECODER_PATH, true);
   const group = useRef<Group>(null);
   const instance = useMemo(() => {
     const copy = scene.clone(true);
@@ -75,6 +92,7 @@ function Model({
       if (obj instanceof Mesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
+        configureBakedMaterials(obj);
       }
     });
     return copy;
@@ -98,9 +116,11 @@ function MatcapModel({
   asset: (typeof ASSETS)[number];
   report: Report;
 }) {
-  const { scene } = useGLTF(asset.url, false, true);
+  const { scene } = useGLTF(asset.url, DRACO_DECODER_PATH, true);
   const matcap = useTexture(MATCAP_URL);
   const animatedGroup = useRef<Group>(null);
+  const kineticNode = useRef<Object3D | null>(null);
+  const kineticBaseY = useRef(1.48);
   const material = useMemo(() => {
     matcap.colorSpace = SRGBColorSpace;
     const result = new MeshMatcapMaterial({ matcap });
@@ -122,13 +142,24 @@ function MatcapModel({
         obj.material = Array.isArray(obj.material)
           ? replacements
           : replacements[0];
+        configureBakedMaterials(obj);
       }
     });
+    const assembly = copy.getObjectByName("kinetic_assembly") ?? null;
+    kineticNode.current = assembly;
+    kineticBaseY.current = assembly ? assembly.position.y : 0;
     return copy;
   }, [scene, material]);
   useFrame(({ clock }) => {
-    if (!animatedGroup.current || prefersReducedMotion()) return;
+    if (prefersReducedMotion()) return;
     const t = clock.elapsedTime;
+    if (kineticNode.current) {
+      kineticNode.current.position.y =
+        kineticBaseY.current + Math.sin(t * 1.8) * 0.045;
+      kineticNode.current.rotation.y = Math.sin(t * 0.8) * 0.22;
+      return;
+    }
+    if (!animatedGroup.current) return;
     animatedGroup.current.position.y = Math.sin(t * 1.8) * 0.045 + 0.045;
     animatedGroup.current.rotation.y = Math.sin(t * 0.8) * 0.16;
   });

@@ -1,9 +1,14 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
+import path from "node:path";
+import { NodeIO } from "@gltf-transform/core";
+import { KHRDracoMeshCompression } from "@gltf-transform/extensions";
+import draco3d from "draco3dgltf";
+import { PNG } from "pngjs";
 import { Matrix4, Quaternion, Vector3, Box3 } from "three";
 
-// Optional Khronos validator: npm install --prefix work/validation-tools gltf-validator
+// Khronos gltf-validator: npm install --prefix work/validation-tools gltf-validator
 let validator;
 try {
   validator =
@@ -13,30 +18,186 @@ try {
     "Install gltf-validator in work/validation-tools before validation.",
   );
 }
+
+const isPowerOfTwo = (n) => n >= 512 && (n & (n - 1)) === 0;
+
+// 1. Validate local Draco decoder artifacts
+for (const file of [
+  "draco_decoder.js",
+  "draco_decoder.wasm",
+  "draco_wasm_wrapper.js",
+]) {
+  const st = await stat(path.resolve("public/draco", file));
+  assert.ok(st.size > 0, `Local Draco file empty or missing: public/draco/${file}`);
+}
+
 const manifest = JSON.parse(
   await readFile("public/assets/manifest.json", "utf8"),
 );
+
+// 2. Validate PBR, Matcap and Baked Lightmap textures (>= 512px, power of 2)
+const REQUIRED_TEXTURES = [
+  "stone-color",
+  "stone-normal",
+  "stone-roughness",
+  "stone-metallic",
+  "stone-occlusion",
+  "stone-displacement",
+  "copper-matcap",
+  "baked-lightmap",
+];
+assert.ok(
+  Array.isArray(manifest.textures),
+  "manifest.json must list textures",
+);
+const textureReports = [];
+for (const reqId of REQUIRED_TEXTURES) {
+  const entry = manifest.textures.find((t) => t.id === reqId);
+  assert.ok(entry, `Missing texture manifest entry: ${reqId}`);
+  const texBuf = await readFile(path.join("public/assets", entry.file));
+  assert.equal(texBuf.length, entry.bytes, `${reqId}: byte mismatch`);
+  assert.equal(
+    createHash("sha256").update(texBuf).digest("hex"),
+    entry.sha256,
+    `${reqId}: sha256 mismatch`,
+  );
+  const decoded = PNG.sync.read(texBuf);
+  assert.equal(decoded.width, entry.width, `${reqId}: width mismatch`);
+  assert.equal(decoded.height, entry.height, `${reqId}: height mismatch`);
+  assert.ok(
+    isPowerOfTwo(decoded.width) && isPowerOfTwo(decoded.height),
+    `${reqId}: dimensions ${decoded.width}x${decoded.height} must be >= 512 power of 2`,
+  );
+  textureReports.push({
+    id: entry.id,
+    width: decoded.width,
+    height: decoded.height,
+    bytes: texBuf.length,
+  });
+}
+
+// 3. Validate Draco GLBs (header, KHR_draco_mesh_compression, Double UV, decoded bounds, Khronos validator)
+const io = new NodeIO()
+  .registerExtensions([KHRDracoMeshCompression])
+  .registerDependencies({
+    "draco3d.decoder": await draco3d.createDecoderModule(),
+  });
+
 const reports = [];
 for (const asset of manifest.assets) {
+  assert.equal(asset.compression, "draco", `${asset.id}: compression must be draco`);
+  assert.ok(asset.uvChannels >= 2, `${asset.id}: uvChannels must be >= 2`);
+  assert.ok(
+    typeof asset.uncompressedBytes === "number" &&
+      asset.bytes < asset.uncompressedBytes,
+    `${asset.id}: Draco bytes (${asset.bytes}) must be smaller than uncompressed (${asset.uncompressedBytes})`,
+  );
+
   const buffer = await readFile("public/assets/" + asset.file);
   assert.equal(buffer.readUInt32LE(0), 0x46546c67);
   assert.equal(buffer.readUInt32LE(4), 2);
   assert.equal(buffer.readUInt32LE(8), buffer.length);
   assert.equal(buffer.length, asset.bytes);
   assert.equal(createHash("sha256").update(buffer).digest("hex"), asset.sha256);
+
   const json = JSON.parse(
     buffer.subarray(20, 20 + buffer.readUInt32LE(12)).toString(),
   );
   assert.ok(
-    json.images.every((image) => image.bufferView !== undefined && !image.uri),
+    json.extensionsUsed?.includes("KHR_draco_mesh_compression"),
+    `${asset.id}: missing KHR_draco_mesh_compression in extensionsUsed`,
   );
+  assert.ok(
+    json.extensionsRequired?.includes("KHR_draco_mesh_compression"),
+    `${asset.id}: missing KHR_draco_mesh_compression in extensionsRequired`,
+  );
+  assert.ok(
+    json.images.every((image) => image.bufferView !== undefined && !image.uri),
+    `${asset.id}: all images must be embedded`,
+  );
+
   const material = json.materials.find((mat) => mat.name === "Stone_PBR");
+  assert.ok(material, `${asset.id}: missing Stone_PBR`);
   assert.ok(material.pbrMetallicRoughness.baseColorTexture);
   assert.ok(material.pbrMetallicRoughness.metallicRoughnessTexture);
   assert.ok(material.normalTexture);
   assert.ok(material.occlusionTexture);
+  assert.equal(
+    material.occlusionTexture.texCoord,
+    1,
+    `${asset.id}: Stone_PBR occlusionTexture must use texCoord 1 (Bake UV)`,
+  );
+
+  for (const mesh of json.meshes) {
+    for (const primitive of mesh.primitives) {
+      assert.ok(
+        primitive.extensions?.KHR_draco_mesh_compression,
+        `${asset.id}/${mesh.name}: primitive missing KHR_draco_mesh_compression`,
+      );
+      assert.ok(
+        primitive.attributes.TEXCOORD_0 !== undefined &&
+          primitive.attributes.TEXCOORD_1 !== undefined,
+        `${asset.id}/${mesh.name}: primitive must have TEXCOORD_0 and TEXCOORD_1`,
+      );
+    }
+  }
+
+  // Decode Draco geometry via glTF-Transform and check actual vertex bounds, triangles and UV1 range
+  const decodedDoc = await io.readBinary(new Uint8Array(buffer));
+  let decodedTriangles = 0;
+  const decodedBounds = new Box3();
+
+  const walkDecoded = (node, parentMat) => {
+    const local = new Matrix4().compose(
+      new Vector3().fromArray(node.getTranslation()),
+      new Quaternion().fromArray(node.getRotation()),
+      new Vector3().fromArray(node.getScale()),
+    );
+    const world = parentMat.clone().multiply(local);
+    const mesh = node.getMesh();
+    if (mesh) {
+      for (const prim of mesh.listPrimitives()) {
+        const idxAcc = prim.getIndices();
+        const posAcc = prim.getAttribute("POSITION");
+        const normAcc = prim.getAttribute("NORMAL");
+        const uv0Acc = prim.getAttribute("TEXCOORD_0");
+        const uv1Acc = prim.getAttribute("TEXCOORD_1");
+        assert.ok(idxAcc && posAcc && normAcc && uv0Acc && uv1Acc);
+        decodedTriangles += idxAcc.getCount() / 3;
+
+        const posArr = posAcc.getArray();
+        const pt = new Vector3();
+        for (let i = 0; i < posArr.length; i += 3) {
+          pt.set(posArr[i], posArr[i + 1], posArr[i + 2]).applyMatrix4(world);
+          decodedBounds.expandByPoint(pt);
+        }
+
+        const uv1Arr = uv1Acc.getArray();
+        for (let i = 0; i < uv1Arr.length; i++) {
+          assert.ok(
+            uv1Arr[i] >= -1e-3 && uv1Arr[i] <= 1 + 1e-3,
+            `${asset.id}/${mesh.getName()}: TEXCOORD_1 outside [0,1]: ${uv1Arr[i]}`,
+          );
+        }
+      }
+    }
+    for (const child of node.listChildren()) walkDecoded(child, world);
+  };
+  const defaultScene =
+    decodedDoc.getRoot().getDefaultScene() || decodedDoc.getRoot().listScenes()[0];
+  assert.ok(defaultScene, `${asset.id}: missing glTF scene`);
+  for (const rootNode of defaultScene.listChildren()) {
+    walkDecoded(rootNode, new Matrix4());
+  }
+  assert.equal(
+    decodedTriangles,
+    asset.triangles,
+    `${asset.id}: decoded triangle count mismatch`,
+  );
+
+  // Also verify glTF accessor min/max bounds against decoded bounds
   const bounds = new Box3();
-  const walk = (index, parent) => {
+  const walkJson = (index, parent) => {
     const node = json.nodes[index];
     const local = node.matrix
       ? new Matrix4().fromArray(node.matrix)
@@ -55,39 +216,64 @@ for (const asset of manifest.assets) {
         );
         bounds.union(box.applyMatrix4(world));
       }
-    for (const child of node.children || []) walk(child, world);
+    for (const child of node.children || []) walkJson(child, world);
   };
   json.scenes[json.scene || 0].nodes.forEach((index) =>
-    walk(index, new Matrix4()),
+    walkJson(index, new Matrix4()),
   );
-  const size = bounds.getSize(new Vector3());
+
+  const size = decodedBounds.getSize(new Vector3());
   assert.ok(
     size.x <= 3.6 && size.y <= 3 && size.z <= 3.4,
     `${asset.id}: ${size.toArray()}`,
   );
-  assert.ok(bounds.min.y >= -0.001, `${asset.id} below ground`);
+  assert.ok(decodedBounds.min.y >= -0.002, `${asset.id} below ground: ${decodedBounds.min.y}`);
+  assert.ok(bounds.min.y >= -0.001, `${asset.id} accessor min.y below ground`);
+
   const result = await validator.validateBytes(new Uint8Array(buffer), {
     uri: asset.file,
   });
   assert.equal(result.issues.numErrors, 0, JSON.stringify(result.issues));
+  assert.equal(result.issues.numWarnings, 0, JSON.stringify(result.issues));
+
   reports.push({
     id: asset.id,
     bytes: buffer.length,
+    uncompressedBytes: asset.uncompressedBytes,
     triangles: asset.triangles,
-    bounds: { min: bounds.min.toArray(), max: bounds.max.toArray() },
+    quads: asset.quads,
+    uvChannels: asset.uvChannels,
+    compression: asset.compression,
+    bounds: {
+      min: decodedBounds.min.toArray(),
+      max: decodedBounds.max.toArray(),
+    },
     validation: result.issues,
   });
 }
-await writeFile("work/asset-validation.json", JSON.stringify(reports, null, 2));
+
+await writeFile(
+  "work/asset-validation.json",
+  JSON.stringify({ textures: textureReports, assets: reports }, null, 2),
+);
+
 console.log(
   JSON.stringify(
-    reports.map(({ id, bytes, bounds, validation }) => ({
-      id,
-      bytes,
-      bounds,
-      errors: validation.numErrors,
-      warnings: validation.numWarnings,
-    })),
+    {
+      textures: textureReports,
+      assets: reports.map(
+        ({ id, bytes, uncompressedBytes, triangles, quads, bounds, validation }) => ({
+          id,
+          bytes,
+          uncompressedBytes,
+          triangles,
+          quads,
+          bounds,
+          errors: validation.numErrors,
+          warnings: validation.numWarnings,
+        }),
+      ),
+    },
     null,
     2,
   ),

@@ -32,7 +32,10 @@ export const ASSETS = [
 }[];
 export type AssetId = (typeof ASSETS)[number]["id"];
 export type AssetState = "pending" | "ready" | "failed";
+export const DRACO_DECODER_PATH = "/draco/";
 export const MATCAP_URL = "/assets/textures/copper-matcap.png";
+export const BAKED_LIGHTMAP_URL = "/assets/textures/baked-lightmap.png";
+export const STONE_DISPLACEMENT_URL = "/assets/textures/stone-displacement.png";
 export const CLOUD_TEXTURE_URL = "/assets/textures/cloud.png";
 export const PROJECT_PREVIEW_URL = "/assets/textures/project-preview.png";
 export const PORTAL_EMBLEM_URL = "/assets/icons/portal-emblem.svg";

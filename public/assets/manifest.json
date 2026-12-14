@@ -1,14 +1,92 @@
 {
-  "generator": "Blender 4.3.2",
+  "generator": "scripts/build-assets.mjs (Quad Topology + glTF-Transform + draco3dgltf)",
+  "blenderWorkflow": "scripts/export-assets.py",
   "license": "Original project assets; see LICENSE.txt",
+  "textures": [
+    {
+      "id": "stone-color",
+      "file": "textures/stone-color.png",
+      "width": 512,
+      "height": 512,
+      "colorSpace": "sRGB",
+      "bytes": 19667,
+      "sha256": "59ef1768094755e5c3e7f8a39c72ddff9d28f18f59ba40179fefb29892e99a0f"
+    },
+    {
+      "id": "stone-normal",
+      "file": "textures/stone-normal.png",
+      "width": 512,
+      "height": 512,
+      "colorSpace": "Non-Color",
+      "bytes": 55048,
+      "sha256": "3f5db4ea405a6dd8ad23d6aea69f4d80dae1d1ee35c45ccf5263b290e70ecdda"
+    },
+    {
+      "id": "stone-roughness",
+      "file": "textures/stone-roughness.png",
+      "width": 512,
+      "height": 512,
+      "colorSpace": "Non-Color",
+      "bytes": 33395,
+      "sha256": "b3d292e5b2ab607d7cde70dc05f0f52b17ed9acd880426a07157496a4df0b604"
+    },
+    {
+      "id": "stone-metallic",
+      "file": "textures/stone-metallic.png",
+      "width": 512,
+      "height": 512,
+      "colorSpace": "Non-Color",
+      "bytes": 13718,
+      "sha256": "7629aafbe0fe9dd4df0c2311eed38587a5d72279deacd99b2a0c471f24055682"
+    },
+    {
+      "id": "stone-occlusion",
+      "file": "textures/stone-occlusion.png",
+      "width": 512,
+      "height": 512,
+      "colorSpace": "Non-Color",
+      "bytes": 8667,
+      "sha256": "4b3f1a2c11ef637a4964fd23abfb2686119a5b4a94476b8f2efb9dfad7b1889e"
+    },
+    {
+      "id": "stone-displacement",
+      "file": "textures/stone-displacement.png",
+      "width": 512,
+      "height": 512,
+      "colorSpace": "Non-Color",
+      "bytes": 42884,
+      "sha256": "0a71f4533770e7dc8ed211d4dfe6872f455b00204eb5152d878a3ec77aa8ab3e"
+    },
+    {
+      "id": "copper-matcap",
+      "file": "textures/copper-matcap.png",
+      "width": 512,
+      "height": 512,
+      "colorSpace": "sRGB",
+      "bytes": 106980,
+      "sha256": "2684256b8501eb342dbcafb059ebd45f63f9c42a4c5c9fddaf4b09cc8a7667e3"
+    },
+    {
+      "id": "baked-lightmap",
+      "file": "textures/baked-lightmap.png",
+      "width": 1024,
+      "height": 1024,
+      "colorSpace": "sRGB",
+      "bytes": 113087,
+      "sha256": "9cb16d5d504f2a188cf3645fc641f38dd0ab196fba1dc3d60548539906eab5d6"
+    }
+  ],
   "assets": [
     {
       "id": "avatar",
       "file": "models/avatar.glb",
-      "bytes": 76540,
-      "triangles": 1396,
-      "sha256": "8e2cb2c724b91df0fa3e25aacfddf7d1510b19c1e67c319a28c3f315dd9749a9",
-      "compression": "none",
+      "bytes": 302296,
+      "uncompressedBytes": 366096,
+      "triangles": 2772,
+      "quads": 1386,
+      "uvChannels": 2,
+      "sha256": "2653bbd46d70df7e4061a18cbc52676d6b4e6e087d7adfb8976192ed841e6172",
+      "compression": "draco",
       "units": "metres",
       "up": "+Y",
       "front": "+Z"
@@ -16,10 +94,13 @@
     {
       "id": "gallery",
       "file": "models/gallery.glb",
-      "bytes": 143296,
-      "triangles": 3252,
-      "sha256": "c2309386f781c8d1055053db77b129763ecc89779a564d3fb7c4ca0da79b2ba5",
-      "compression": "none",
+      "bytes": 287860,
+      "uncompressedBytes": 347552,
+      "triangles": 2436,
+      "quads": 1218,
+      "uvChannels": 2,
+      "sha256": "23c8ca8b4566fe599f19ecfccb0629f0ad36e8707cd17f5a543eddd7840989ae",
+      "compression": "draco",
       "units": "metres",
       "up": "+Y",
       "front": "+Z"
@@ -27,10 +108,13 @@
     {
       "id": "skills",
       "file": "models/skills.glb",
-      "bytes": 69716,
-      "triangles": 1208,
-      "sha256": "d78304eacb3af7d62f4df6b9f21ac7220cf5923fd7f4486e0b8a41109b5e3406",
-      "compression": "none",
+      "bytes": 278388,
+      "uncompressedBytes": 357964,
+      "triangles": 3056,
+      "quads": 1528,
+      "uvChannels": 2,
+      "sha256": "655d1b825b022db7e9e94c87473399f0d13a9b887482315b210ac9909e5fcc28",
+      "compression": "draco",
       "units": "metres",
       "up": "+Y",
       "front": "+Z"
@@ -38,10 +122,13 @@
     {
       "id": "contact",
       "file": "models/contact.glb",
-      "bytes": 45120,
-      "triangles": 648,
-      "sha256": "c9bc7d80b2beaf2a86707716488a500cea8bf2e786af84bf3cbae9bcc78b6f80",
-      "compression": "none",
+      "bytes": 279584,
+      "uncompressedBytes": 330936,
+      "triangles": 1836,
+      "quads": 918,
+      "uvChannels": 2,
+      "sha256": "dd8acfb493d3ee2b170801141f593ece8ce8e0bee2302da8395eff5489ffd3a6",
+      "compression": "draco",
       "units": "metres",
       "up": "+Y",
       "front": "+Z"

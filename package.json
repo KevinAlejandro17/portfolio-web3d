@@ -7,6 +7,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "assets:build": "node scripts/build-assets.mjs",
     "assets:export": "blender --background --python scripts/export-assets.py -- --output public/assets",
     "assets:validate": "node scripts/validate-assets.mjs",
     "dev": "vite --host 0.0.0.0",
@@ -25,11 +26,16 @@
   },
   "devDependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@playwright/test": "^1.64.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^5.0.4",
+    "draco3dgltf": "^1.5.9",
+    "pngjs": "^7.0.0",
     "typescript": "~5.9.3",
     "vite": "^7.1.9"
   }

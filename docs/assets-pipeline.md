@@ -1,47 +1,46 @@
-# Activos 3D · pipeline del Sprint 2
+# Activos 3D · Pipeline de Fase 1.2 (Quads, PBR 512px–1K, Doble UV y Draco)
 
-Los modelos y texturas son locales y reproducibles. Fuente: `scripts/export-assets.py`, ejecutada con Blender 4.3.2. No se usan mallas o imágenes descargadas ni servicios de renderizado. La representación del desarrollador es una figura estilizada con iniciales KA, sin pretender semejanza física.
+Los 4 modelos principales (`avatar.glb`, `gallery.glb`, `skills.glb`, `contact.glb`), las texturas PBR/Matcap/Lightmap y el decodificador Draco son **100 % locales y reproducibles**.
+
+- **Generador determinista en Node (ejecutado y validado localmente):** [`scripts/build-assets.mjs`](../scripts/build-assets.mjs) con `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions`, `draco3dgltf` y `pngjs`.
+- **Flujo equivalente en Blender 4.3+:** [`scripts/export-assets.py`](../scripts/export-assets.py) documentado en detalle en [`docs/blender-workflow.md`](./blender-workflow.md).
+
+La representación del desarrollador es una figura estilizada y arquitectónica, sin pretender semejanza física ni incluir proyectos, métricas o clientes ficticios.
 
 ## Reproducir y validar
 
-Con Blender disponible en PATH, desde la raíz del repositorio:
+Desde la raíz del repositorio:
 
 ```sh
 npm ci
-npm run assets:export
+npm run assets:build
 npm install --prefix work/validation-tools --cache work/npm-cache --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
 npm run assets:validate
+npm run typecheck
 npm run build
-CHROMIUM_PATH=/usr/bin/chromium npm test
+npm test
 ```
 
-En otros equipos, instalar Chromium con Playwright y omitir `CHROMIUM_PATH`, o indicar su ejecutable. El informe técnico de validación queda en `work/asset-validation.json`. Los GLB se pueden importar directamente en Blender para revisar y modificar sus mallas; el script conserva su fuente reproducible sin necesidad de un archivo `.blend` opaco.
+Si Blender está instalado en `PATH`, también puede ejecutarse `npm run assets:export` para correr el flujo equivalente con Cycles. El informe técnico de validación queda en `work/asset-validation.json`.
 
-## Preparación en Blender
+## Convenciones geométricas y de presupuesto
 
-1. Usar escala métrica, una unidad por metro. Mantener el origen del conjunto en el centro de su base y el punto más bajo en Z=0. Aplicar rotación y escala.
-2. Trabajar con Z arriba y frente −Y en Blender; exportar con Y arriba. El GLB resultante usa Y arriba y frente +Z. Las posiciones globales de las zonas se conservan en `src/scene/world.ts`.
-3. Mantener cada activo dentro de su plataforma: ancho ≤3.6 m, profundidad ≤3.4 m y altura ≤3 m. El validador comprueba los límites después de aplicar las transformaciones de nodos del GLB.
-4. Nombrar las mallas por su función. Crear biseles pequeños y UVs; exportar normales y tangentes en superficies con mapas normales. No incluir cámaras, luces, animaciones ni esqueletos en estos activos estáticos.
-5. Exportar GLB con geometría y mapas embebidos. El paso posterior retira UVs/tangentes que no usan los materiales y compacta los buffers sin alterar la geometría. Las tangentes solo se conservan donde hay mapas normales.
-6. Registrar tamaño, triángulos y hash en `public/assets/manifest.json`; ejecutar el validador Khronos y revisar la carga, el encuadre y las sombras en el navegador antes de integrar.
+1. **Escala y orientación:** Escala métrica (`1 u = 1 m`), origen en el centro de la base (`bounds.min.y >= -0.001`), `+Y` arriba y frente `+Z`.
+2. **Límites espaciales:** Cada activo se mantiene dentro de su plataforma (`X <= 3.6 m`, `Y <= 3.0 m`, `Z <= 3.4 m`), comprobado por [`scripts/validate-assets.mjs`](../scripts/validate-assets.mjs) tras decodificar la geometría Draco y aplicar jerarquías de nodos.
+3. **Topología en quads y biseles:** Todas las sub-mallas (`avatar_plinth`, `suit`, `helmet`, `visor`, `display_frame_left`, `knowledge_ring`, `mail_box`, `envelope`, etc.) se construyen íntegramente en **quads** (`box`, `sphere`, `cylinder`, `torus` en quads sin polos triangulares) y solo se triangulan al empaquetar índices/Draco en glTF, manteniéndose debajo de `4.000` triángulos por activo.
+4. **Tangentes:** Las superficies con mapa normal (`Stone_PBR`) incluyen atributo `TANGENT` (`VEC4`) calculado por vértice, logrando **0 errores y 0 advertencias** en Khronos `gltf-validator`.
 
-Presupuesto inicial: menos de 200 KiB y 4.000 triángulos por activo. La optimización avanzada sigue en Sprint 4. Los tamaños finales se encuentran en el manifiesto y la tabla de verificación del sprint.
+## Materiales PBR `512px`–`1K`, Matcap y Doble UV / Baking
 
-## Materiales y mapas
+- **`Stone_PBR` (`512×512`):** `stone-color.png` (`sRGB`), `stone-normal.png` (`Non-Color`), `stone-roughness.png`, `stone-metallic.png` (empaquetados en `metallicRoughnessTexture`), `stone-occlusion.png` y `stone-displacement.png` (preparado para `displacementMap` en Fase 2).
+- **`Accent_Matcap` (`512×512`):** [`src/scene/SceneAssets.tsx`](../src/scene/SceneAssets.tsx) sustituye únicamente el material `Accent_Matcap` en `skills.glb` por un `MeshMatcapMaterial` con `/assets/textures/copper-matcap.png` y anima de forma independiente el ensamblaje cinético (`kinetic_assembly`), manteniendo el zócalo firme sobre la plataforma.
+- **Doble canal UV (`TEXCOORD_0` + `TEXCOORD_1`) y `baked-lightmap.png` (`1024×1024`):**
+  - `TEXCOORD_0` controla el mapeo PBR de superficie.
+  - `TEXCOORD_1` forma un atlas sin solapamientos dividido en 4 cuadrantes dentro de `/assets/textures/baked-lightmap.png`, conectado mediante `occlusionTexture` (`texCoord: 1`) y preservado en R3F (`aoMap.channel = 1`, `aoMapIntensity` en `0.5`–`0.72`).
 
-`Stone_PBR` emplea color, normal, rugosidad, metalicidad y oclusión procedurales de 64×64. El color usa sRGB; los mapas de datos se generan como Non-Color. Blender empaqueta rugosidad/metallicidad y oclusión según glTF; el script de validación exige referencias a los cuatro tipos de textura correspondientes. Las otras superficies usan factores PBR sólidos adecuados a su función.
+## Carga, Draco 100 % local y aislamiento de fallos
 
-La escultura de habilidades cambia únicamente el material `Accent_Matcap` por un `MeshMatcapMaterial` con `copper-matcap.png` de 128×128. El resto de sus materiales se conserva. El material de reemplazo es propiedad de la instancia y se libera al desmontar; geometrías y texturas GLTF se conservan en la caché compartida del cargador.
-
-## Carga y compresión
-
-`assets.ts` centraliza rutas, zonas e identificadores. `SceneAssets` usa `useGLTF` de Drei con precarga al explorar, caché compartida y clones por instancia. Bienvenida y lista no descargan los GLB. Cada activo tiene Suspense y un límite de error propio: una descarga fallida mantiene el resto del mundo y permite reintentar limpiando solo las entradas fallidas de caché.
-
-Los GLB entregados no requieren compresión Draco ni Meshopt. Meshopt está habilitado con el decodificador incluido en el bundle. Draco está deshabilitado expresamente para evitar la descarga automática de un decodificador externo. Si se añaden archivos Draco, se debe distribuir primero un decodificador local compatible y pasar su ruta explícita a `useGLTF` y a la precarga. No se afirma haber validado archivos Draco o Meshopt comprimidos en esta entrega; los archivos previstos son los del manifiesto.
-
-## Iluminación
-
-`lighting.ts` define los presets `daylight` y `evening`: luz ambiental, hemisferio, sol, acentos, área y resolución de sombras. Se aplican con `<SceneEnvironment preset="daylight" />`; cambiar un preset no requiere editar los modelos. Los GLB no contienen luces.
-
-La configuración por defecto conserva el cielo procedural, añade dos luces de acento y usa una luz direccional con sombras de 1024×1024, volumen ±12 m y normalBias=0.04. Las mallas cargadas proyectan y reciben sombras; plataformas, isla y suelo reciben sombras. Los presets alternativos son configuración disponible; la revisión visual de esta entrega corresponde al preset daylight.
+- Los archivos del decodificador Draco (`draco_decoder.js`, `draco_decoder.wasm`, `draco_wasm_wrapper.js`) residen localmente en [`public/draco/`](../public/draco/), copiados desde `node_modules/three/examples/jsm/libs/draco/gltf/`.
+- [`src/scene/SceneAssets.tsx`](../src/scene/SceneAssets.tsx) fija `useGLTF.setDecoderPath("/draco/")` y pasa `"/draco/"` explícitamente a `useGLTF` y `useGLTF.preload`.
+- Ninguna vista HTML (`#bienvenida`, `#lista`, `#mapa`, `#galeria`, `#sobre-mi`, `#contacto`) descarga `.glb`, `/draco/`, `wasm`, `PortfolioCanvas` ni `PhysicsWorld`.
+- En `#exploracion`, Playwright verifica en [`tests/assets.spec.ts`](../tests/assets.spec.ts) que todas las peticiones de red (GLBs, texturas, fuentes y decodificador Draco) pertenezcan exclusivamente al origen local `http://127.0.0.1:4173`, sin peticiones a `gstatic.com` u otros CDN.

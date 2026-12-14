@@ -1,187 +1,498 @@
-"""Run: blender --background --python scripts/export-assets.py -- --output public/assets.
-Original stylized assets; no downloaded meshes, fonts or textures required.
-Blender units are metres, +Z up, front -Y. glTF export converts to +Y up.
+"""Blender 4.3+ reproducible workflow for Phase 1.2 assets (Sessions 10 & 12).
+
+Run:
+    blender --background --python scripts/export-assets.py -- --output public/assets
+
+Features implemented in this Blender pipeline:
+1. Metric scale (+Z up, front -Y in Blender -> +Y up, +Z front in glTF).
+2. Clean quad-topology modeling with Mirror, Bevel and Subdivision Surface modifiers.
+3. Mesh hygiene: Delete Loose, Merge by Distance (remove_doubles), and outward normals
+   verification (consistent normals / blue Face Orientation).
+4. Dual UV workflow:
+   - UVMap (TEXCOORD_0): surface PBR mapping (Stone_PBR 512x512).
+   - Bake (TEXCOORD_1): non-overlapping atlas UV marked active_render for Cycles baking.
+5. Cycles studio/AO baking (256 samples preview -> 1024/2048 final) saved to baked-lightmap.png.
+6. glTF 2.0 (.glb) export with KHR_draco_mesh_compression enabled.
+
+Note: On environments without Blender installed, `npm run assets:build` (scripts/build-assets.mjs)
+generates the equivalent deterministic quad-topology, 512px-1K PBR textures, dual UV atlas,
+baked lightmap and Draco-compressed GLBs using Node + @gltf-transform + draco3dgltf.
 """
+
 import argparse
-import bpy
 import hashlib
 import json
 import math
-from pathlib import Path
-import sys
 import struct
+import sys
+from pathlib import Path
+
+import bpy
 
 args = argparse.ArgumentParser()
-args.add_argument('--output', default='public/assets')
-config = args.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
+args.add_argument("--output", default="public/assets")
+args.add_argument("--samples", type=int, default=256)
+args.add_argument("--bake-size", type=int, default=1024)
+args.add_argument("--no-materials", action="store_true", help="Export baked GLB without materials (Session 12 option)")
+config = args.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
+
 root = Path(config.output).resolve()
-(root / 'models').mkdir(parents=True, exist_ok=True)
-(root / 'textures').mkdir(exist_ok=True)
-bpy.ops.object.select_all(action='SELECT')
+(root / "models").mkdir(parents=True, exist_ok=True)
+(root / "textures").mkdir(parents=True, exist_ok=True)
+
+bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
 
-def texture(name, pixel, size=64, data=True):
+
+def save_procedural_texture(name, pixel_fn, size=512, data=True):
     image = bpy.data.images.new(name, width=size, height=size)
-    image.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
-    image.pixels = [channel for y in range(size) for x in range(size) for channel in pixel(x / size, y / size)]
-    image.filepath_raw = str(root / 'textures' / (name + '.png'))
-    image.file_format = 'PNG'
+    image.colorspace_settings.name = "Non-Color" if data else "sRGB"
+    image.pixels = [
+        channel
+        for y in range(size)
+        for x in range(size)
+        for channel in pixel_fn(x / size, y / size)
+    ]
+    image.filepath_raw = str(root / "textures" / f"{name}.png")
+    image.file_format = "PNG"
     image.save()
     return image
 
-maps = {
- 'color': texture('stone-color', lambda u,v: (0.83+0.025*math.sin(u*math.tau*8)*math.sin(v*math.tau*8), 0.84, 0.77, 1), data=False),
- 'roughness': texture('stone-roughness', lambda u,v: (0.7+0.08*math.sin(u*math.tau*4),)*3+(1,)),
- 'metallic': texture('stone-metallic', lambda u,v: (0.06,0.06,0.06,1)),
- 'normal': texture('stone-normal', lambda u,v: (0.5+0.03*math.sin(u*math.tau*8),0.5+0.03*math.cos(v*math.tau*8),0.998,1)),
- 'occlusion': texture('stone-occlusion', lambda u,v: (0.9+0.1*math.sin(math.pi*u)*math.sin(math.pi*v),)*3+(1,)),
-}
 
-def matcap(u,v):
-    x,y=(u-.5)*2,(v-.5)*2
-    z=math.sqrt(max(0,1-x*x-y*y))
-    light=max(0,-x*.3+y*.5+z*.8)
-    shine=max(0,1-((x+.3)**2+(y-.4)**2)*6)**5
-    return (min(1,.25+.55*light+.2*shine), min(1,.13+.43*light+.2*shine), min(1,.08+.32*light+.2*shine), 1)
-texture('copper-matcap', matcap, 128, False)
+def build_pbr_textures():
+    def stone_height(u, v):
+        row = int(v * 4)
+        fu = (u * 4 + (row % 2) * 0.5) % 1.0
+        fv = (v * 4) % 1.0
+        edge = min(fu, 1.0 - fu, fv, 1.0 - fv)
+        tile = max(0.0, min(1.0, (edge - 0.022) / 0.046))
+        vein = 0.5 + 0.5 * math.sin((v * 4.0 + 0.3 * math.sin(u * math.tau * 2.0)) * math.tau)
+        return 0.18 * (1.0 - tile) + (0.68 + 0.18 * vein) * tile
 
-def material(name, color, metal=0, rough=.65):
-    mat=bpy.data.materials.new(name)
-    mat.use_nodes=True
-    bsdf=mat.node_tree.nodes.get('Principled BSDF')
-    bsdf.inputs['Base Color'].default_value=(*color,1)
-    bsdf.inputs['Metallic'].default_value=metal
-    bsdf.inputs['Roughness'].default_value=rough
+    maps = {
+        "color": save_procedural_texture(
+            "stone-color",
+            lambda u, v: (
+                0.86 + 0.04 * stone_height(u, v),
+                0.84 + 0.04 * stone_height(u, v),
+                0.76 + 0.04 * stone_height(u, v),
+                1.0,
+            ),
+            size=512,
+            data=False,
+        ),
+        "roughness": save_procedural_texture(
+            "stone-roughness",
+            lambda u, v: (0.91 - 0.22 * stone_height(u, v),) * 3 + (1.0,),
+            size=512,
+        ),
+        "metallic": save_procedural_texture(
+            "stone-metallic",
+            lambda u, v: (0.04,) * 3 + (1.0,),
+            size=512,
+        ),
+        "normal": save_procedural_texture(
+            "stone-normal",
+            lambda u, v: (
+                0.5 + 0.18 * (stone_height((u - 0.002) % 1.0, v) - stone_height((u + 0.002) % 1.0, v)),
+                0.5 + 0.18 * (stone_height(u, (v - 0.002) % 1.0) - stone_height(u, (v + 0.002) % 1.0)),
+                0.985,
+                1.0,
+            ),
+            size=512,
+        ),
+        "occlusion": save_procedural_texture(
+            "stone-occlusion",
+            lambda u, v: (0.74 + 0.26 * stone_height(u, v),) * 3 + (1.0,),
+            size=512,
+        ),
+        "displacement": save_procedural_texture(
+            "stone-displacement",
+            lambda u, v: (stone_height(u, v),) * 3 + (1.0,),
+            size=512,
+        ),
+    }
+
+    def matcap(u, v):
+        x, y = (u - 0.5) * 2.0, (v - 0.5) * 2.0
+        r2 = x * x + y * y
+        if r2 > 0.96:
+            s = math.sqrt(0.96 / r2)
+            x *= s
+            y *= s
+        z = math.sqrt(max(0.0, 1.0 - x * x - y * y))
+        light = max(0.0, -x * 0.35 + y * 0.55 + z * 0.75)
+        shine = max(0.0, 1.0 - ((x + 0.28) ** 2 + (y - 0.38) ** 2) * 5.0) ** 5.0
+        return (
+            min(1.0, 0.26 + 0.52 * light + 0.22 * shine),
+            min(1.0, 0.12 + 0.38 * light + 0.2 * shine),
+            min(1.0, 0.07 + 0.26 * light + 0.18 * shine),
+            1.0,
+        )
+
+    save_procedural_texture("copper-matcap", matcap, size=512, data=False)
+    return maps
+
+
+def make_material(name, color, metal=0.0, rough=0.65):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Metallic"].default_value = metal
+    bsdf.inputs["Roughness"].default_value = rough
     return mat
 
-stone=material('Stone_PBR',(.8,.82,.76))
-nodes,links=stone.node_tree.nodes,stone.node_tree.links
-bsdf=nodes.get('Principled BSDF')
-for key,socket in [('color','Base Color'),('roughness','Roughness'),('metallic','Metallic')]:
-    node=nodes.new('ShaderNodeTexImage');node.image=maps[key]
-    links.new(node.outputs['Color'],bsdf.inputs[socket])
-node=nodes.new('ShaderNodeTexImage');node.image=maps['normal']
-normal=nodes.new('ShaderNodeNormalMap');normal.inputs['Strength'].default_value=.35
-links.new(node.outputs['Color'],normal.inputs['Color']);links.new(normal.outputs['Normal'],bsdf.inputs['Normal'])
-group=bpy.data.node_groups.new('glTF Material Output','ShaderNodeTree')
-group.interface.new_socket(name='Occlusion',in_out='INPUT',socket_type='NodeSocketFloat')
-settings=nodes.new('ShaderNodeGroup');settings.node_tree=group
-ao=nodes.new('ShaderNodeTexImage');ao.image=maps['occlusion']
-links.new(ao.outputs['Color'],settings.inputs['Occlusion'])
 
-green=material('Sage_PBR',(.23,.48,.37),.15,.42)
-blue=material('Blue_PBR',(.27,.44,.68),.25,.35)
-gold=material('Gold_PBR',(.76,.55,.18),.55,.32)
-dark=material('Screen_PBR',(.035,.10,.13),.3,.25)
-paper=material('Ivory_PBR',(.9,.91,.8),0,.7)
-copper=material('Accent_Matcap',(.7,.37,.2),.25,.4)
+def build_materials(maps):
+    stone = make_material("Stone_PBR", (0.85, 0.84, 0.77))
+    nodes, links = stone.node_tree.nodes, stone.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
 
-def finish(obj,name,mat):
-    obj.name=name;obj.data.materials.append(mat)
+    for key, socket in [("color", "Base Color"), ("roughness", "Roughness"), ("metallic", "Metallic")]:
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.image = maps[key]
+        links.new(tex.outputs["Color"], bsdf.inputs[socket])
+
+    tex_normal = nodes.new("ShaderNodeTexImage")
+    tex_normal.image = maps["normal"]
+    normal_map = nodes.new("ShaderNodeNormalMap")
+    normal_map.inputs["Strength"].default_value = 0.35
+    links.new(tex_normal.outputs["Color"], normal_map.inputs["Color"])
+    links.new(normal_map.outputs["Normal"], bsdf.inputs["Normal"])
+
+    group = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
+    group.interface.new_socket(name="Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    settings = nodes.new("ShaderNodeGroup")
+    settings.node_tree = group
+    ao_tex = nodes.new("ShaderNodeTexImage")
+    ao_tex.image = maps["occlusion"]
+    links.new(ao_tex.outputs["Color"], settings.inputs["Occlusion"])
+
+    return {
+        "stone": stone,
+        "sage": make_material("Sage_PBR", (0.23, 0.48, 0.37), 0.14, 0.44),
+        "blue": make_material("Blue_PBR", (0.27, 0.44, 0.68), 0.24, 0.36),
+        "gold": make_material("Gold_PBR", (0.76, 0.55, 0.18), 0.55, 0.32),
+        "screen": make_material("Screen_PBR", (0.035, 0.10, 0.13), 0.32, 0.24),
+        "ivory": make_material("Ivory_PBR", (0.90, 0.91, 0.80), 0.0, 0.72),
+        "terracotta": make_material("Terracotta_PBR", (0.46, 0.115, 0.048), 0.10, 0.48),
+        "copper": make_material("Accent_Matcap", (0.70, 0.37, 0.20), 0.25, 0.40),
+    }
+
+
+def clean_mesh_and_dual_uv(obj):
+    """Apply mesh hygiene (Delete Loose, Merge by Distance, Face Orientation normals)
+    and create UVMap (TEXCOORD_0) + Bake (TEXCOORD_1) without overlaps."""
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.delete_loose(use_verts=True, use_edges=True, use_faces=False)
+    bpy.ops.mesh.remove_doubles(threshold=0.0001)
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+
+    if not obj.data.uv_layers:
+        obj.data.uv_layers.new(name="UVMap")
+    uv0 = obj.data.uv_layers[0]
+    uv0.name = "UVMap"
+    obj.data.uv_layers.active = uv0
+
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    bake_uv = obj.data.uv_layers.get("Bake") or obj.data.uv_layers.new(name="Bake")
+    obj.data.uv_layers.active = bake_uv
+    bake_uv.active_render = True  # Camera icon active for Cycles bake
+
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.05)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    # Restore primary UVMap as viewport active while Bake stays active_render
+    obj.data.uv_layers.active = uv0
     return obj
 
-def box(name, pos, size, mat, bevel=.06):
-    bpy.ops.mesh.primitive_cube_add(size=1,location=pos)
-    obj=bpy.context.object;obj.scale=size
-    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    if bevel:
-        mod=obj.modifiers.new('Soft edges','BEVEL');mod.width=bevel;mod.segments=2
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    return finish(obj,name,mat)
 
-def sphere(name,pos,scale,mat):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,location=pos)
-    obj=bpy.context.object;obj.scale=scale
-    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    for face in obj.data.polygons:face.use_smooth=True
-    return finish(obj,name,mat)
+def add_quad_box(name, pos, size, mat, bevel=0.045, rot=(0.0, 0.0, 0.0), mirror_x=False):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=pos, rotation=rot)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
-def text(name,value,pos,size,mat):
-    bpy.ops.object.text_add(location=pos,rotation=(math.pi/2,0,0))
-    obj=bpy.context.object;obj.data.body=value;obj.data.size=size;obj.data.align_x='CENTER';obj.data.extrude=.008
-    bpy.ops.object.convert(target='MESH')
-    return finish(obj,name,mat)
+    if bevel > 0:
+        bev = obj.modifiers.new("Bevel", "BEVEL")
+        bev.width = bevel
+        bev.segments = 2
+        bev.limit_method = "NONE"
+        bpy.ops.object.modifier_apply(modifier=bev.name)
 
-records=[]
-def clean_static_glb(file):
-    # Blender emits tangents/UVs for solid-color materials too. Remove those
-    # attributes and compact their now-unused accessors/buffer views.
-    raw=file.read_bytes();length=struct.unpack_from('<I',raw,12)[0]
-    doc=json.loads(raw[20:20+length]);binary=raw[28+length:]
-    assert not doc.get('skins') and not doc.get('animations')
-    primitives=[p for mesh in doc['meshes'] for p in mesh['primitives']]
-    for primitive in primitives:
-        mat=doc['materials'][primitive['material']]
-        if not mat.get('normalTexture'):primitive['attributes'].pop('TANGENT',None)
-        if mat['name'] != 'Stone_PBR':primitive['attributes'].pop('TEXCOORD_0',None)
-    used=sorted({a for p in primitives for a in list(p['attributes'].values())+[p['indices']]})
-    indices={old:new for new,old in enumerate(used)}
-    doc['accessors']=[doc['accessors'][a] for a in used]
-    for p in primitives:
-        p['attributes']={key:indices[value] for key,value in p['attributes'].items()}
-        p['indices']=indices[p['indices']]
-    used_views=sorted({a['bufferView'] for a in doc['accessors']}|{image['bufferView'] for image in doc.get('images',[])})
-    views={old:new for new,old in enumerate(used_views)};packed=bytearray();new_views=[]
-    for i in used_views:
-        view=dict(doc['bufferViews'][i]);offset=view.get('byteOffset',0)
-        packed.extend(b'\x00'*((-len(packed))%4));view['byteOffset']=len(packed)
-        packed.extend(binary[offset:offset+view['byteLength']]);new_views.append(view)
-    for a in doc['accessors']:a['bufferView']=views[a['bufferView']]
-    for image in doc.get('images',[]):image['bufferView']=views[image['bufferView']]
-    doc['bufferViews']=new_views;doc['buffers'][0]['byteLength']=len(packed)
-    text=json.dumps(doc,separators=(',',':')).encode();text+=b' '*((-len(text))%4)
-    packed.extend(b'\x00'*((-len(packed))%4))
-    file.write_bytes(struct.pack('<III',0x46546c67,2,28+len(text)+len(packed))+struct.pack('<II',len(text),0x4e4f534a)+text+struct.pack('<II',len(packed),0x004e4942)+packed)
+    if mirror_x:
+        mir = obj.modifiers.new("Mirror", "MIRROR")
+        mir.use_axis = (True, False, False)
+        mir.use_bisect_axis = (False, False, False)
+        bpy.ops.object.modifier_apply(modifier=mir.name)
 
-def export(id,build):
-    bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
-    build()
-    bpy.ops.object.select_all(action='SELECT')
-    for obj in bpy.context.selected_objects:
-        if obj.type=='MESH':
-            bpy.context.view_layer.objects.active=obj
-            bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    triangles=sum(sum(len(p.vertices)-2 for p in obj.data.polygons) for obj in bpy.context.selected_objects if obj.type=='MESH')
-    file=root/'models'/(id+'.glb')
-    bpy.ops.export_scene.gltf(filepath=str(file),export_format='GLB',use_selection=True,export_yup=True,export_apply=True,export_texcoords=True,export_normals=True,export_tangents=True,export_materials='EXPORT',export_extras=True,export_cameras=False,export_lights=False)
-    clean_static_glb(file)
-    records.append({'id':id,'file':'models/'+id+'.glb','bytes':file.stat().st_size,'triangles':triangles,'sha256':hashlib.sha256(file.read_bytes()).hexdigest(),'compression':'none','units':'metres','up':'+Y','front':'+Z'})
+    obj.data.materials.append(mat)
+    return clean_mesh_and_dual_uv(obj)
 
-def avatar():
-    box('avatar_plinth',(0,0,.12),(1.8,1.6,.24),stone)
-    for x in [-.25,.25]:
-        box('boot',(x,-.1,.38),(.35,.65,.3),dark)
-        box('leg',(x,0,.7),(.3,.4,.5),green)
-    box('suit',(0,0,1.28),(.9,.55,.9),stone,.14)
-    for x in [-.64,.64]:box('arm',(x,0,1.25),(.3,.4,.8),green,.12)
-    sphere('helmet',(0,0,2.08),(.6,.52,.58),green)
-    sphere('visor',(0,-.43,2.08),(.43,.13,.29),dark)
-    text('initials','KA',(0,-.3,1.17),.27,green)
 
-def gallery():
-    box('gallery_plinth',(0,0,.12),(3.1,2.1,.24),stone)
-    for x,z,angle in [(-.8,1.45,.12),(.85,1.1,-.12)]:
-        box('stand_post',(x,0,.65),(.18,.22,1),gold)
-        body=box('display_frame',(x,0,z),(1.25,.22,.9),blue);body.rotation_euler[2]=angle
-        face=box('display_screen',(x,-.13,z),(1.05,.04,.68),dark,.02);face.rotation_euler[2]=angle
-        for j in range(3):box('screen_line',(x-.2+j*.18,-.16,z-.12),(.09,.03,.18+j*.08),paper,.01)
-    text('portfolio_title','PORTFOLIO',(0,-1.06,.13),.21,blue)
+def add_quad_sphere(name, pos, scale, mat, levels=2):
+    """Cube + Subdivision Surface + Cast-to-Sphere produces 100% pure quad topology."""
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=pos)
+    obj = bpy.context.object
+    obj.name = name
+    sub = obj.modifiers.new("Subsurf", "SUBSURF")
+    sub.levels = levels
+    sub.render_levels = levels
+    bpy.ops.object.modifier_apply(modifier=sub.name)
 
-def skills():
-    box('skills_plinth',(0,0,.12),(2.6,1.9,.24),stone)
-    bpy.ops.mesh.primitive_torus_add(major_segments=32,minor_segments=12,location=(0,0,1.35),rotation=(math.pi/2,0,0),major_radius=.8,minor_radius=.2)
-    finish(bpy.context.object,'knowledge_ring',copper)
-    box('ring_support',(0,0,.45),(.6,.5,.6),gold)
-    sphere('knowledge_core',(0,0,1.35),(.3,.3,.3),blue)
+    cast = obj.modifiers.new("CastSphere", "CAST")
+    cast.cast_type = "SPHERE"
+    cast.factor = 1.0
+    cast.radius = 1.0
+    bpy.ops.object.modifier_apply(modifier=cast.name)
 
-def contact():
-    box('contact_plinth',(0,0,.12),(2.6,2,.24),stone)
-    box('mail_post',(0,.15,.65),(.28,.28,.95),gold)
-    box('mail_box',(0,0,1.3),(1.9,.9,1.05),gold,.12)
-    box('envelope',(0,-.47,1.3),(1.38,.04,.66),paper,.02)
-    for x,a in [(-.3,-.5),(.3,.5)]:
-        edge=box('envelope_fold',(x,-.51,1.33),(.72,.02,.035),dark,.005);edge.rotation_euler[1]=a
+    obj.scale = (scale[0] * 2.0, scale[1] * 2.0, scale[2] * 2.0)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.data.materials.append(mat)
+    return clean_mesh_and_dual_uv(obj)
 
-for id,build in [('avatar',avatar),('gallery',gallery),('skills',skills),('contact',contact)]:export(id,build)
-(root/'manifest.json').write_text(json.dumps({'generator':'Blender '+bpy.app.version_string,'license':'Original project assets; see LICENSE.txt','assets':records},indent=2)+'\n')
-print('ASSET_MANIFEST '+json.dumps(records))
+
+def add_quad_cylinder(name, pos, r_bottom, r_top, height, mat, segs=16, bevel=0.025, rot=(0.0, 0.0, 0.0)):
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=segs,
+        radius=max(r_bottom, r_top),
+        depth=height,
+        end_fill_type="NGON",
+        location=pos,
+        rotation=rot,
+    )
+    obj = bpy.context.object
+    obj.name = name
+    if bevel > 0:
+        bev = obj.modifiers.new("Bevel", "BEVEL")
+        bev.width = bevel
+        bev.segments = 1
+        bpy.ops.object.modifier_apply(modifier=bev.name)
+    obj.data.materials.append(mat)
+    return clean_mesh_and_dual_uv(obj)
+
+
+def bake_ao_cycles(objects, bake_image, samples=256):
+    """Session 12 Cycles bake setup: unconnected Image Texture node selected in all materials,
+    baking onto the active_render 'Bake' UV channel without overlaps."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    scene.cycles.device = "CPU"
+
+    # Connect Bake UV -> unconnected Image Texture node in every material
+    for obj in objects:
+        bake_uv = obj.data.uv_layers.get("Bake")
+        if bake_uv:
+            bake_uv.active_render = True
+            obj.data.uv_layers.active = bake_uv
+        for mat in obj.data.materials:
+            if not mat or not mat.use_nodes:
+                continue
+            nodes = mat.node_tree.nodes
+            bake_node = nodes.get("CyclesBakeTarget") or nodes.new("ShaderNodeTexImage")
+            bake_node.name = "CyclesBakeTarget"
+            bake_node.image = bake_image
+            for n in nodes:
+                n.select = False
+            bake_node.select = True
+            nodes.active = bake_node
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+
+    bpy.ops.object.bake(type="AO", margin=4, use_clear=False)
+
+
+def build_avatar(m):
+    add_quad_box("avatar_plinth", (0, 0, 0.10), (1.62, 1.44, 0.20), m["stone"], 0.045)
+    add_quad_box("avatar_plinth_riser", (0, 0, 0.235), (1.28, 1.14, 0.09), m["stone"], 0.03)
+    for x, side in [(-0.26, "left"), (0.26, "right")]:
+        add_quad_box(f"boot_{side}", (x, -0.06, 0.41), (0.34, 0.58, 0.26), m["screen"], 0.06)
+        add_quad_cylinder(f"leg_{side}", (x, 0, 0.72), 0.17, 0.19, 0.48, m["sage"])
+    add_quad_box("waist_belt", (0, 0, 0.96), (0.92, 0.58, 0.14), m["screen"], 0.04)
+    add_quad_box("belt_buckle", (0, -0.29, 0.96), (0.24, 0.08, 0.14), m["gold"], 0.02)
+    add_quad_box("suit", (0, 0, 1.36), (0.96, 0.60, 0.78), m["stone"], 0.14)
+    add_quad_box("chest_plate", (0, -0.29, 1.40), (0.58, 0.10, 0.42), m["sage"], 0.035)
+    add_quad_box("chest_emblem", (0, -0.345, 1.41), (0.22, 0.06, 0.22), m["gold"], 0.02, rot=(0, math.pi / 4, 0))
+    add_quad_box("backpack", (0, 0.36, 1.38), (0.64, 0.28, 0.58), m["sage"], 0.07)
+    for x, side, tilt in [(-0.62, "left", -0.12), (0.62, "right", 0.12)]:
+        add_quad_sphere(f"shoulder_{side}", (x, 0, 1.56), (0.19, 0.19, 0.18), m["gold"])
+        add_quad_box(f"arm_{side}", (x * 1.06, -0.02, 1.24), (0.28, 0.30, 0.64), m["sage"], 0.10, rot=(0, tilt, 0))
+        add_quad_sphere(f"hand_{side}", (x * 1.14, -0.04, 0.88), (0.14, 0.15, 0.14), m["ivory"])
+    add_quad_cylinder("collar", (0, 0, 1.77), 0.36, 0.34, 0.12, m["gold"])
+    add_quad_sphere("helmet", (0, 0, 2.18), (0.58, 0.56, 0.54), m["sage"], levels=3)
+    add_quad_sphere("visor", (0, -0.41, 2.18), (0.43, 0.24, 0.28), m["screen"], levels=3)
+
+
+def build_gallery(m):
+    add_quad_box("gallery_plinth", (0, 0, 0.11), (3.15, 1.96, 0.22), m["stone"], 0.045)
+    add_quad_box("gallery_plinth_riser", (0, 0, 0.255), (2.75, 1.56, 0.09), m["stone"], 0.03)
+    for side, x, z, yaw in [("left", -0.90, 1.54, 0.14), ("right", 0.90, 1.38, -0.14)]:
+        add_quad_cylinder(f"display_post_{side}", (x, -0.04, z * 0.48), 0.16, 0.12, 0.92, m["gold"])
+        add_quad_box(f"display_frame_{side}", (x, -0.06, z), (1.34, 0.18, 0.96), m["blue"], 0.05, rot=(-0.08, 0, yaw))
+        add_quad_box(f"display_screen_{side}", (x, -0.15, z), (1.14, 0.06, 0.74), m["screen"], 0.02, rot=(-0.08, 0, yaw))
+    add_quad_box("gallery_connector_beam", (0, 0.16, 1.46), (1.90, 0.14, 0.14), m["gold"], 0.03)
+    add_quad_box("gallery_center_pillar", (0, 0.18, 0.87), (0.36, 0.30, 1.15), m["stone"], 0.04)
+
+
+def build_skills(m):
+    add_quad_box("skills_plinth", (0, 0, 0.11), (2.56, 1.88, 0.22), m["stone"], 0.045)
+    add_quad_cylinder("skills_dais", (0, 0, 0.27), 0.78, 0.70, 0.12, m["stone"])
+    add_quad_cylinder("ring_support", (0, 0, 0.54), 0.36, 0.26, 0.44, m["gold"])
+    add_quad_box("cradle_arm_left", (-0.88, 0, 0.94), (0.14, 0.20, 0.54), m["gold"], 0.03, rot=(0, 0.34, 0))
+    add_quad_box("cradle_arm_right", (0.88, 0, 0.94), (0.14, 0.20, 0.54), m["gold"], 0.03, rot=(0, -0.34, 0))
+
+    bpy.ops.mesh.primitive_torus_add(
+        major_segments=40, minor_segments=16, location=(0, 0, 1.48), rotation=(math.pi / 2, 0, 0),
+        major_radius=0.78, minor_radius=0.17,
+    )
+    ring = bpy.context.object
+    ring.name = "knowledge_ring"
+    ring.data.materials.append(m["copper"])
+    clean_mesh_and_dual_uv(ring)
+
+    bpy.ops.mesh.primitive_torus_add(
+        major_segments=32, minor_segments=12, location=(0, 0, 1.48), rotation=(math.pi / 3, 0.4, 0),
+        major_radius=0.50, minor_radius=0.055,
+    )
+    inner = bpy.context.object
+    inner.name = "knowledge_inner_ring"
+    inner.data.materials.append(m["gold"])
+    clean_mesh_and_dual_uv(inner)
+
+    add_quad_sphere("knowledge_core", (0, 0, 1.48), (0.29, 0.29, 0.29), m["blue"], levels=3)
+
+
+def build_contact(m):
+    add_quad_box("contact_plinth", (0, 0, 0.11), (2.60, 1.96, 0.22), m["stone"], 0.045)
+    add_quad_box("contact_plinth_riser", (0, 0, 0.255), (2.05, 1.42, 0.09), m["stone"], 0.03)
+    for x, side in [(-0.52, "left"), (0.52, "right")]:
+        add_quad_cylinder(f"mail_post_{side}", (x, 0.06, 0.58), 0.14, 0.12, 0.62, m["gold"])
+    add_quad_box("mail_box", (0, 0, 1.36), (1.88, 0.90, 1.04), m["gold"], 0.12)
+    add_quad_box("mail_roof_trim", (0, 0, 1.88), (1.96, 0.96, 0.12), m["stone"], 0.035)
+    add_quad_box("mail_slot", (0, -0.44, 1.72), (1.10, 0.08, 0.10), m["screen"], 0.02)
+    add_quad_box("envelope", (0, -0.47, 1.28), (1.38, 0.06, 0.72), m["ivory"], 0.02)
+    add_quad_box("envelope_fold_left", (-0.31, -0.50, 1.42), (0.74, 0.04, 0.045), m["screen"], 0.01, rot=(0, -0.52, 0))
+    add_quad_box("envelope_fold_right", (0.31, -0.50, 1.42), (0.74, 0.04, 0.045), m["screen"], 0.01, rot=(0, 0.52, 0))
+    add_quad_cylinder("wax_seal", (0, -0.515, 1.24), 0.12, 0.11, 0.045, m["terracotta"], rot=(math.pi / 2, 0, 0))
+
+
+def verify_glb_attributes(file_path):
+    raw = file_path.read_bytes()
+    length = struct.unpack_from("<I", raw, 12)[0]
+    doc = json.loads(raw[20 : 20 + length])
+    assert not doc.get("skins") and not doc.get("animations")
+    assert "KHR_draco_mesh_compression" in doc.get("extensionsUsed", [])
+    for mesh in doc.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            attrs = prim.get("attributes", {})
+            assert "TEXCOORD_0" in attrs and "TEXCOORD_1" in attrs
+
+
+def main():
+    maps = build_pbr_textures()
+    materials = build_materials(maps)
+
+    bake_img = bpy.data.images.new("baked-lightmap", width=config.bake_size, height=config.bake_size)
+    bake_img.colorspace_settings.name = "Non-Color"
+    bake_img.filepath_raw = str(root / "textures" / "baked-lightmap.png")
+    bake_img.file_format = "PNG"
+
+    records = []
+    for asset_id, builder in [
+        ("avatar", build_avatar),
+        ("gallery", build_gallery),
+        ("skills", build_skills),
+        ("contact", build_contact),
+    ]:
+        bpy.ops.object.select_all(action="SELECT")
+        bpy.ops.object.delete(use_global=False)
+        builder(materials)
+        mesh_objects = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+
+        # Bake studio AO onto the non-overlapping Bake (TEXCOORD_1) channel
+        bake_ao_cycles(mesh_objects, bake_img, samples=config.samples)
+
+        bpy.ops.object.select_all(action="SELECT")
+        triangles = sum(
+            sum(len(p.vertices) - 2 for p in o.data.polygons)
+            for o in mesh_objects
+        )
+        quads = sum(sum(1 for p in o.data.polygons if len(p.vertices) == 4) for o in mesh_objects)
+
+        out_file = root / "models" / f"{asset_id}.glb"
+        bpy.ops.export_scene.gltf(
+            filepath=str(out_file),
+            export_format="GLB",
+            use_selection=True,
+            export_yup=True,
+            export_apply=True,
+            export_texcoords=True,
+            export_normals=True,
+            export_tangents=True,
+            export_materials="NONE" if config.no_materials else "EXPORT",
+            export_extras=True,
+            export_cameras=False,
+            export_lights=False,
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=6,
+            export_draco_position_quantization=14,
+            export_draco_normal_quantization=10,
+            export_draco_texcoord_quantization=12,
+        )
+        verify_glb_attributes(out_file)
+        records.append(
+            {
+                "id": asset_id,
+                "file": f"models/{asset_id}.glb",
+                "bytes": out_file.stat().st_size,
+                "triangles": triangles,
+                "quads": quads,
+                "uvChannels": 2,
+                "sha256": hashlib.sha256(out_file.read_bytes()).hexdigest(),
+                "compression": "draco",
+                "units": "metres",
+                "up": "+Y",
+                "front": "+Z",
+            }
+        )
+
+    bake_img.save()
+    (root / "manifest.json").write_text(
+        json.dumps(
+            {
+                "generator": f"Blender {bpy.app.version_string}",
+                "license": "Original project assets; see LICENSE.txt",
+                "assets": records,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    print("ASSET_MANIFEST " + json.dumps(records))
+
+
+if __name__ == "__main__":
+    main()

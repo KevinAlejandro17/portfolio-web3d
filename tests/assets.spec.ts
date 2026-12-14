@@ -12,6 +12,7 @@ test("models are lazy, local, reusable and ready with no browser errors", async 
   });
   await page.goto("/");
   expect(requests.filter((url) => url.endsWith(".glb"))).toHaveLength(0);
+  expect(requests.some((url) => url.includes("/draco/") || url.endsWith(".wasm"))).toBe(false);
   await page.getByRole("button", { name: "Explorar portafolio" }).click();
   await expect(page.locator("[data-asset][data-state=ready]")).toHaveCount(4);
   await expect(
@@ -22,6 +23,8 @@ test("models are lazy, local, reusable and ready with no browser errors", async 
     "100",
   );
   expect(requests.filter((url) => url.endsWith(".glb"))).toHaveLength(4);
+  expect(requests.some((url) => url.includes("/draco/"))).toBe(true);
+  expect(requests.some((url) => url.includes("gstatic.com"))).toBe(false);
   expect(requests.some((url) => url.includes("/assets/textures/cloud.png"))).toBe(true);
   expect(requests.some((url) => url.includes("/assets/textures/project-preview.png"))).toBe(true);
   expect(requests.some((url) => url.includes("/assets/icons/portal-emblem.svg"))).toBe(true);
