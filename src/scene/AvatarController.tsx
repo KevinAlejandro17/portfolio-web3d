@@ -1,25 +1,26 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useKeyboardControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
   CapsuleCollider,
   RigidBody,
   useBeforePhysicsStep,
-  useRapier,
   type RapierRigidBody,
 } from "@react-three/rapier";
 import { Group, MathUtils, Vector3 } from "three";
 import {
   isAvatarControlKey,
-  relativeMovementFromControls,
-  yawDeltaFromControls,
+  pilotAxes,
   type AvatarAnimation,
   type AvatarControlName,
   type AvatarControlsState,
 } from "./input";
 import { AVATAR, COLLISION_GROUPS, SPAWN } from "./physics";
-import { VisitorModel } from "./SceneAssets";
+import { clearancePitch, createHelm, FLIGHT_STEP, flightVelocity, steerShip } from "./flight";
+import Ship from "./Ship";
+import { ZONES, prefersReducedMotion } from "./world";
 import { usePortfolioStore } from "./store";
+import { navigate, ZONE_DESTINATIONS } from "../ui/routes";
 
 const IDLE_CONTROLS: AvatarControlsState = {
   forward: false,
@@ -49,16 +50,16 @@ const CODE_TO_CONTROL: Record<string, AvatarControlName> = {
 };
 
 const defaultCameraConfig = (portrait: boolean) => {
-  const horiz = portrait ? 7 : 5;
-  const height = (portrait ? 4 : 3) - 0.35;
+  const horiz = portrait ? 8 : 7;
+  const height = (portrait ? 6 : 5) - 0.35;
   return {
     distance: Math.hypot(horiz, height),
     pitch: Math.atan2(height, horiz),
   };
 };
 
-/** Velocity is metres/second; Rapier owns the fixed 60 Hz integration and vertical gravity. */
-export default function AvatarController() {
+/** Velocity is metres/second; Rapier owns the fixed 60 Hz integration and collision detection. */
+export default function AvatarController({ mapPointer }: { mapPointer: React.RefObject<SVGGElement | null> }) {
   const mode = usePortfolioStore((s) => s.mode);
   const resetVersion = usePortfolioStore((s) => s.resetVersion);
   const virtualInput = usePortfolioStore((s) => s.virtualInput);
@@ -66,28 +67,46 @@ export default function AvatarController() {
 
   const body = useRef<RapierRigidBody>(null);
   const visual = useRef<Group>(null);
+  const exhaust = useRef<Group>(null);
   const pausedByBlurRef = useRef(false);
   const staleKeysRef = useRef<Set<AvatarControlName>>(new Set());
   const [subscribeKeys, getKeys] = useKeyboardControls<AvatarControlName>();
 
   const { camera, gl, size } = useThree();
-  const { rapier, world } = useRapier();
+
   const portrait = size.width < size.height;
 
   const target = useRef(new Vector3());
   const desired = useRef(new Vector3());
-  const rayOrigin = useRef(new Vector3());
-  const rayDir = useRef(new Vector3());
+  const lookAhead = useRef(new Vector3());
+  const cameraBlend = useRef(0);
+  const helm = useRef(createHelm());
+  const reduced = useRef(prefersReducedMotion());
 
   const defaults = defaultCameraConfig(portrait);
-  const yawRef = useRef(0);
+  const cameraPitch = useRef(defaults.pitch);
+  const zoom = useRef(defaults.distance);
   const pitchRef = useRef(defaults.pitch);
   const distRef = useRef(defaults.distance);
-  const jumpCooldownRef = useRef(0);
-  const jumpActiveRef = useRef(false);
-  const groundedRef = useRef(true);
+  const liftTime = useRef(0);
+  const focus = usePortfolioStore(s => s.focus);
+  const flight = useRef<{ from: Vector3; to: Vector3; start: number; duration: number } | null>(null);
+  useEffect(() => {
+    const ship = body.current;
+    if (!ship || mode !== "orbit") {
+      flight.current = null;
+      return;
+    }
+    const zone = ZONES.find(item => item.id === focus);
+    const from = new Vector3().copy(ship.translation());
+    const to = zone ? new Vector3(zone.position[0], 1.05, zone.position[2]+2.65) : new Vector3(...SPAWN);
+    ship.setLinvel({x:0,y:0,z:0}, true);
+    flight.current = {
+      from, to, start: performance.now(),
+      duration: prefersReducedMotion() || from.distanceTo(to)<0.01 ? 0 : zone ? 1500 : 1200
+    };
+  }, [mode, focus, resetVersion]);
   const animationRef = useRef<AvatarAnimation>("Idle");
-  const [animation, setAnimation] = useState<AvatarAnimation>("Idle");
 
   const syncAnimation = useCallback(
     (next: AvatarAnimation) => {
@@ -96,7 +115,6 @@ export default function AvatarController() {
       }
       if (animationRef.current !== next) {
         animationRef.current = next;
-        setAnimation(next);
         setStoreAnimation(next);
       }
     },
@@ -142,7 +160,14 @@ export default function AvatarController() {
       canvas.dataset.avatarAnimation = "Idle";
     }
 
+    let activePointer: { id: number; x: number; y: number } | null = null;
     const markStaleAndPause = () => {
+      activePointer = null;
+      const ship = body.current;
+      if (ship && ship.isValid() && mode === "third-person") {
+        ship.setLinvel({ x: 0, y: ship.linvel().y, z: 0 }, true);
+      }
+      helm.current.turnRate = helm.current.drag = liftTime.current = 0;
       pausedByBlurRef.current = true;
       const current = getKeys();
       (Object.keys(current) as AvatarControlName[]).forEach((name) => {
@@ -162,7 +187,7 @@ export default function AvatarController() {
     canvas.tabIndex = 0;
     canvas.setAttribute(
       "aria-label",
-      "Mover avatar. Usa WASD o flechas para caminar, Shift para correr, Espacio para saltar y Q, E o arrastra para girar la cámara.",
+      "Pilotar nave. W avanza, S retrocede y A y D giran la nave. También puedes usar las flechas. Elige una isla en el minimapa para orientar la nave.",
     );
     canvas.setAttribute("aria-describedby", "camera-help");
 
@@ -171,12 +196,22 @@ export default function AvatarController() {
         event.target !== canvas ||
         event.altKey ||
         event.ctrlKey ||
-        event.metaKey ||
-        !isAvatarControlKey(event.code)
+        event.metaKey
       ) {
         return;
       }
+      if (event.key === "Enter" && !event.repeat) {
+        const zone = usePortfolioStore.getState().nearbyZone;
+        if (zone) {
+          event.preventDefault();
+          navigate(ZONE_DESTINATIONS[zone]);
+        }
+        return;
+      }
+      if (!isAvatarControlKey(event.code)) return;
       event.preventDefault();
+      if (event.repeat) return;
+      if (event.code === "Space") liftTime.current = 0.32;
       pausedByBlurRef.current = false;
       const ctrl = CODE_TO_CONTROL[event.code];
       if (ctrl) staleKeysRef.current.delete(ctrl);
@@ -184,12 +219,16 @@ export default function AvatarController() {
     const onCanvasFocus = () => {
       pausedByBlurRef.current = false;
     };
+    const pauseWindow = () => {
+      markStaleAndPause();
+      usePortfolioStore.getState().setFlightTarget(null);
+    };
     const onVisibility = () => {
-      if (document.hidden) markStaleAndPause();
+      if (document.hidden) pauseWindow();
     };
 
-    let activePointer: { id: number; x: number; y: number } | null = null;
     const onPointerDown = (event: PointerEvent) => {
+      if (activePointer) return;
       canvas.focus({ preventScroll: true });
       pausedByBlurRef.current = false;
       if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -205,7 +244,7 @@ export default function AvatarController() {
       const dy = event.clientY - activePointer.y;
       activePointer.x = event.clientX;
       activePointer.y = event.clientY;
-      yawRef.current -= dx * 0.0065;
+      helm.current.drag -= dx * (event.pointerType === "touch" ? 0.009 : 0.0065);
       pitchRef.current = MathUtils.clamp(
         pitchRef.current + dy * 0.0045,
         0.16,
@@ -219,13 +258,17 @@ export default function AvatarController() {
       event.preventDefault();
       distRef.current = MathUtils.clamp(
         distRef.current + event.deltaY * 0.004,
-        3.6,
-        9.2,
+        portrait ? 6.5 : 5.5,
+        14,
       );
     };
 
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onMotionChange = () => { reduced.current = motion.matches; };
+    onMotionChange();
+    motion.addEventListener("change", onMotionChange);
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("blur", markStaleAndPause);
+    window.addEventListener("blur", pauseWindow);
     document.addEventListener("visibilitychange", onVisibility);
     canvas.addEventListener("blur", markStaleAndPause);
     canvas.addEventListener("focus", onCanvasFocus);
@@ -237,8 +280,9 @@ export default function AvatarController() {
 
     return () => {
       markStaleAndPause();
+      motion.removeEventListener("change", onMotionChange);
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("blur", markStaleAndPause);
+      window.removeEventListener("blur", pauseWindow);
       document.removeEventListener("visibilitychange", onVisibility);
       canvas.removeEventListener("blur", markStaleAndPause);
       canvas.removeEventListener("focus", onCanvasFocus);
@@ -248,14 +292,22 @@ export default function AvatarController() {
       window.removeEventListener("pointercancel", endDrag);
       canvas.removeEventListener("wheel", onWheel);
     };
-  }, [gl, mode, virtualInput, getKeys, syncAnimation]);
+  }, [gl, mode, portrait, virtualInput, getKeys, syncAnimation]);
 
   useEffect(() => {
     const cfg = defaultCameraConfig(portrait);
-    yawRef.current = 0;
     pitchRef.current = cfg.pitch;
-    distRef.current = cfg.distance;
+    zoom.current = distRef.current = cfg.distance;
+    cameraPitch.current = cfg.pitch;
+    cameraBlend.current = 0;
+    helm.current.turnRate = helm.current.drag = 0;
+    lookAhead.current.set(0, 0, 0);
   }, [mode, portrait, resetVersion]);
+
+  useEffect(() => {
+    helm.current = createHelm();
+    visual.current?.rotation.set(0, 0, 0, "YXZ");
+  }, [mode, resetVersion]);
 
   useEffect(() => {
     pausedByBlurRef.current = false;
@@ -263,184 +315,119 @@ export default function AvatarController() {
     virtualInput.moveX = 0;
     virtualInput.moveZ = 0;
     virtualInput.jumpQueued = false;
-    jumpCooldownRef.current = 0;
-    jumpActiveRef.current = false;
+    liftTime.current = 0;
+    if (resetVersion > 0) flight.current = null;
     body.current?.setTranslation(
       { x: SPAWN[0], y: SPAWN[1], z: SPAWN[2] },
       true,
     );
     body.current?.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    if (visual.current) visual.current.rotation.y = 0;
     syncAnimation("Idle");
   }, [resetVersion, virtualInput, syncAnimation]);
 
   useBeforePhysicsStep(() => {
     const avatar = body.current;
     if (!avatar) return;
-    const linvel = avatar.linvel();
     if (mode !== "third-person") {
-      if (Math.abs(linvel.x) > 1e-4 || Math.abs(linvel.z) > 1e-4) {
-        avatar.setLinvel({ x: 0, y: linvel.y, z: 0 }, true);
-      }
-      syncAnimation("Idle");
+      const path = flight.current;
+      if (!path) return;
+      const t = path.duration ? MathUtils.clamp((performance.now() - path.start) / path.duration, 0, 1) : 1;
+      const k = t < 0.5 ? 4*t*t*t : 1 - 4*(1-t)**3;
+      const point = desired.current.lerpVectors(path.from, path.to, k);
+      point.y += 4.4 * Math.sin(Math.PI*t);
+      avatar.setTranslation(point,true);
+      if (visual.current) visual.current.rotation.y = t === 1 ? 0 :
+        Math.atan2(path.from.x-path.to.x, path.from.z-path.to.z) * (1-MathUtils.smoothstep(t,0.72,1));
+      if (t === 1) flight.current = null;
+      syncAnimation(t === 1 ? "Idle" : "Run");
       return;
     }
 
-    const stepDt = 1 / 60;
-    if (jumpCooldownRef.current > 0) {
-      jumpCooldownRef.current = Math.max(0, jumpCooldownRef.current - stepDt);
-    }
-
     const pos = avatar.translation();
-    const downRay = new rapier.Ray(
-      { x: pos.x, y: pos.y, z: pos.z },
-      { x: 0, y: -1, z: 0 },
-    );
-    const groundMaxToi = AVATAR.halfHeight + AVATAR.radius + 0.14;
-    const groundHit = world.castRay(
-      downRay,
-      groundMaxToi,
-      true,
-      rapier.QueryFilterFlags.EXCLUDE_SENSORS,
-      undefined,
-      undefined,
-      avatar,
-      (col) => col.collisionGroups() !== COLLISION_GROUPS.plazaDais,
-    );
-    const grounded =
-      groundHit !== null &&
-      groundHit.timeOfImpact <= AVATAR.halfHeight + AVATAR.radius + 0.12 &&
-      Math.abs(linvel.y) < 1.35;
-    groundedRef.current = grounded;
-
     const controls = readEffectiveControls();
-    const sprinting = controls.sprint || Boolean(virtualInput.sprint);
-    const activeSpeed = sprinting ? AVATAR.sprintSpeed : AVATAR.speed;
-    const velocity = relativeMovementFromControls(
-      controls,
-      yawRef.current,
-      activeSpeed,
-      virtualInput,
+    const dt = FLIGHT_STEP;
+    const sprinting = controls.sprint || virtualInput.sprint;
+    const axes = pilotAxes(controls, virtualInput);
+    const { flightTarget, setFlightTarget } = usePortfolioStore.getState();
+    const override = axes.turn !== 0 || axes.throttle < 0 || Math.abs(helm.current.drag) > 0.005;
+    if (override && flightTarget) setFlightTarget(null);
+    const destination = !override && flightTarget
+      ? ZONES.find(zone => zone.id === flightTarget)
+      : undefined;
+    const command = steerShip(
+      helm.current, pos, axes, sprinting ? AVATAR.sprintSpeed : AVATAR.speed,
+      destination, reduced.current,
     );
+    if (virtualInput.jumpQueued) liftTime.current = 0.65;
+    virtualInput.jumpQueued = false;
+    const rising = controls.jump || virtualInput.liftHeld || liftTime.current > 0;
+    liftTime.current = Math.max(0, liftTime.current - dt);
 
-    avatar.setLinvel({ x: velocity.x, y: linvel.y, z: velocity.z }, true);
-
-    const wantsJump = controls.jump || virtualInput.jumpQueued;
-    if (wantsJump) virtualInput.jumpQueued = false;
-
-    if (wantsJump && grounded && jumpCooldownRef.current <= 0) {
-      jumpCooldownRef.current = 0.2;
-      jumpActiveRef.current = true;
-      groundedRef.current = false;
-      avatar.applyImpulse(
-        { x: 0, y: avatar.mass() * AVATAR.jumpSpeed, z: 0 },
-        true,
-      );
-      syncAnimation("Jump");
-    } else if (grounded && jumpCooldownRef.current <= 0) {
-      jumpActiveRef.current = false;
+    const velocity = flightVelocity(pos, avatar.linvel(), command, rising, dt);
+    avatar.setLinvel(velocity, true);
+    const speed = Math.hypot(velocity.x, velocity.z);
+    const rotation = visual.current?.rotation;
+    if (rotation) {
+      rotation.y = helm.current.heading;
+      const bank = command.bank * Math.min(1, speed / 3);
+      const pitch = velocity.y * 0.035 - speed * 0.013;
+      rotation.z = MathUtils.damp(rotation.z, reduced.current ? 0 : bank, 10, dt);
+      rotation.x = MathUtils.damp(rotation.x, reduced.current ? 0 : pitch, 9, dt);
     }
-
-    const speedMag = Math.hypot(velocity.x, velocity.z);
-    if (visual.current && speedMag > 0.05) {
-      visual.current.rotation.y = Math.atan2(-velocity.x, -velocity.z);
-    }
-
-    if (!groundedRef.current && (jumpActiveRef.current || pos.y > 0.62)) {
-      syncAnimation("Jump");
-    } else if (speedMag > 0.15) {
-      syncAnimation(sprinting ? "Run" : "Walk");
-    } else {
-      syncAnimation("Idle");
-    }
+    syncAnimation(rising ? "Jump" : speed < 0.1 ? "Idle" : sprinting ? "Run" : "Walk");
   });
 
   useFrame((_, delta) => {
     const avatar = body.current;
     if (!avatar) return;
-    const clampedDelta = Math.min(delta, 0.1);
-    if (mode === "third-person") {
-      const yawDelta = yawDeltaFromControls(readEffectiveControls());
-      if (yawDelta !== 0) {
-        yawRef.current += yawDelta * 2.1 * clampedDelta;
-      }
-    }
-
     const p = avatar.translation();
     // Bounded observable coordinates also support diagnosis without exposing mutable globals.
     const nextAvatarPos = [p.x, p.y, p.z].map((n) => n.toFixed(3)).join(",");
     if (gl.domElement.dataset.avatarPosition !== nextAvatarPos) {
       gl.domElement.dataset.avatarPosition = nextAvatarPos;
     }
+    const velocity = avatar.linvel();
+    const dt = Math.min(delta, 0.5);
+    if (exhaust.current) {
+      const speed = Math.hypot(velocity.x, velocity.z, velocity.y * 0.55);
+      const power = mode === "orbit" ? Number(Boolean(flight.current)) : Math.min(1, speed / AVATAR.sprintSpeed);
+      const scale = exhaust.current.scale;
+      scale.z = MathUtils.damp(scale.z, 0.12 + 0.8 * power, 14, dt);
+    }
     if (mode !== "third-person") return;
 
-    target.current.set(p.x, p.y + 0.35, p.z);
-    const cosPitch = Math.cos(pitchRef.current);
-    const sinPitch = Math.sin(pitchRef.current);
-    const offsetX = Math.sin(yawRef.current) * cosPitch * distRef.current;
-    const offsetY = sinPitch * distRef.current;
-    const offsetZ = Math.cos(yawRef.current) * cosPitch * distRef.current;
+    // Use the same interpolated pose as the rendered ship, even above 60 fps.
+    const center = visual.current?.parent?.position ?? p;
+    const lead = reduced.current ? 0 : 0.14;
+    desired.current.set(velocity.x * lead, 0, velocity.z * lead);
+    lookAhead.current.lerp(desired.current, 1 - Math.exp(-7 * dt));
+    target.current.copy(center).add(lookAhead.current);
+    target.current.y += portrait ? 1.45 : 1.05;
+
+    const { heading, cameraYaw: yaw } = helm.current;
+    mapPointer.current?.setAttribute("transform",
+      `translate(${center.x * 3} ${center.z * 3}) rotate(${-MathUtils.radToDeg(heading)})`,
+    );
+    const distance = zoom.current = MathUtils.damp(zoom.current, distRef.current, 12, dt);
+    const safe = clearancePitch(center, yaw, distance, pitchRef.current);
+    const pitch = cameraPitch.current = MathUtils.damp(
+      cameraPitch.current, safe, safe > cameraPitch.current ? 14 : 6, dt,
+    );
+    const reach = Math.cos(pitch) * distance;
     desired.current.set(
-      target.current.x + offsetX,
-      target.current.y + offsetY,
-      target.current.z + offsetZ,
+      center.x + Math.sin(yaw) * reach,
+      center.y + 0.35 + Math.sin(pitch) * distance,
+      center.z + Math.cos(yaw) * reach,
     );
-
-    // Camera collision avoidance against fixed visible obstacles and ground (ignoring boundaries/sensors/dynamic orbs).
-    rayOrigin.current.copy(target.current);
-    rayDir.current.copy(desired.current).sub(target.current);
-    const maxRayDist = rayDir.current.length();
-    if (maxRayDist > 0.2) {
-      rayDir.current.divideScalar(maxRayDist);
-      const camRay = new rapier.Ray(
-        {
-          x: rayOrigin.current.x,
-          y: rayOrigin.current.y,
-          z: rayOrigin.current.z,
-        },
-        {
-          x: rayDir.current.x,
-          y: rayDir.current.y,
-          z: rayDir.current.z,
-        },
-      );
-      const camHit = world.castRay(
-        camRay,
-        maxRayDist,
-        true,
-        rapier.QueryFilterFlags.EXCLUDE_SENSORS,
-        undefined,
-        undefined,
-        avatar,
-        (collider) => {
-          const parent = collider.parent();
-          if (!parent || !parent.isFixed()) return false;
-          const ud = parent.userData as { isBoundary?: boolean } | undefined;
-          if (ud?.isBoundary) return false;
-          if (collider.collisionGroups() === COLLISION_GROUPS.plazaDais)
-            return false;
-          return true;
-        },
-      );
-      if (camHit !== null && camHit.timeOfImpact < maxRayDist) {
-        const safeDist = Math.max(1.25, camHit.timeOfImpact - 0.35);
-        desired.current
-          .copy(target.current)
-          .addScaledVector(rayDir.current, safeDist);
-      }
-    }
-    if (desired.current.y < 0.35) desired.current.y = 0.35;
-
-    camera.position.lerp(
-      desired.current,
-      1 - Math.exp(-8 * clampedDelta),
-    );
+    cameraBlend.current = reduced.current ? 1 : Math.min(1, cameraBlend.current + dt / 0.65);
+    camera.position.lerp(desired.current, cameraBlend.current === 1 ? 1 : 1 - Math.exp(-8 * dt));
     camera.lookAt(target.current);
     gl.domElement.dataset.cameraPosition = camera.position
       .toArray()
       .map((n) => n.toFixed(3))
       .join(",");
-    gl.domElement.dataset.cameraYaw = yawRef.current.toFixed(3);
+    gl.domElement.dataset.cameraYaw = yaw.toFixed(3);
+    gl.domElement.dataset.shipHeading = heading.toFixed(3);
   });
 
   return (
@@ -449,26 +436,16 @@ export default function AvatarController() {
       position={SPAWN}
       colliders={false}
       enabledRotations={[false, false, false]}
+      gravityScale={0}
       ccd
       friction={0}
       restitution={0}
       collisionGroups={COLLISION_GROUPS.avatar}
       name="visitor-avatar"
     >
-      <CapsuleCollider args={[AVATAR.halfHeight, AVATAR.radius]} />
+      <CapsuleCollider sensor={mode === "orbit"} args={[AVATAR.halfHeight, AVATAR.radius]} />
       <group ref={visual}>
-        <Suspense
-          fallback={
-            <mesh>
-              <capsuleGeometry
-                args={[AVATAR.radius, AVATAR.halfHeight * 2, 6, 12]}
-              />
-              <meshStandardMaterial color="#234e44" />
-            </mesh>
-          }
-        >
-          <VisitorModel animation={animation} />
-        </Suspense>
+        <Ship exhaust={exhaust} />
       </group>
     </RigidBody>
   );

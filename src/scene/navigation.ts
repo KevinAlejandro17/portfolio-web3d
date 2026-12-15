@@ -33,7 +33,7 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
 export function initialCameraPosition(portrait: boolean) {
-  return new Vector3(...INITIAL_CAMERA).multiplyScalar(portrait ? 1.7 : 1);
+  return new Vector3(...INITIAL_CAMERA).multiplyScalar(portrait ? 1.51 : 1);
 }
 export const overviewTarget = () => new Vector3(...CAMERA_TARGET);
 

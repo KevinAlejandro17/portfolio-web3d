@@ -10,6 +10,7 @@ import {
 } from "@react-three/rapier";
 import { Quaternion, Vector3 } from "three";
 import AvatarController from "./AvatarController";
+import { FLIGHT_STEP } from "./flight";
 import {
   BOUNDARIES,
   COLLISION_GROUPS,
@@ -268,7 +269,7 @@ function KinematicCompassPlatform() {
   );
 }
 
-export default function PhysicsWorld() {
+export default function PhysicsWorld({ mapPointer }: { mapPointer: React.RefObject<SVGGElement | null> }) {
   const resetVersion = usePortfolioStore((s) => s.resetVersion);
   const debugPhysics = usePortfolioStore((s) => s.debugPhysics);
   const debugMode = usePortfolioStore((s) => s.debugMode);
@@ -303,7 +304,7 @@ export default function PhysicsWorld() {
   };
 
   return (
-    <Physics gravity={GRAVITY} timeStep={1 / 60} debug={debug}>
+    <Physics gravity={GRAVITY} timeStep={FLIGHT_STEP} updatePriority={-1} debug={debug}>
       {/* Fixed visible terrain, plaza & pavilion colliders */}
       <RigidBody
         type="fixed"
@@ -383,10 +384,10 @@ export default function PhysicsWorld() {
         />
       ))}
 
-      {/* Smooth kinematic compass dais north of the plaza */}
+      {/* Rotating compass on the launch platform */}
       <KinematicCompassPlatform />
 
-      <AvatarController />
+      <AvatarController mapPointer={mapPointer} />
     </Physics>
   );
 }

@@ -9,7 +9,6 @@ import {
 } from "react";
 import { KeyboardControls, useProgress } from "@react-three/drei";
 import { Canvas, useThree, type GLProps, type Renderer } from "@react-three/fiber";
-import { PROJECTS, projectHref, projectTitle } from "../content/portfolio";
 import { SceneUnavailable } from "../ui/SceneBoundary";
 import { ZONE_DESTINATIONS } from "../ui/routes";
 import {
@@ -113,6 +112,8 @@ export default function PortfolioCanvas() {
   const focus = usePortfolioStore((s) => s.focus);
   const hovered = usePortfolioStore((s) => s.hovered);
   const nearbyZone = usePortfolioStore((s) => s.nearbyZone);
+  const flightTarget = usePortfolioStore((s) => s.flightTarget);
+  const setFlightTarget = usePortfolioStore((s) => s.setFlightTarget);
   const debugMode = usePortfolioStore((s) => s.debugMode);
   const debugPhysics = usePortfolioStore((s) => s.debugPhysics);
   const quality = usePortfolioStore((s) => s.quality);
@@ -127,6 +128,7 @@ export default function PortfolioCanvas() {
   const [arrived, setArrived] = useState(false);
   const settle = useCallback(() => setArrived(true), []);
   const labels = useRef<(HTMLAnchorElement | null)[]>([]);
+  const mapPointer = useRef<SVGGElement>(null);
   const [capabilities, setCapabilities] = useState(getInitialCapabilitiesSync);
   const [capabilitiesChecked, setCapabilitiesChecked] = useState(false);
   const [forcedWebGL2, setForcedWebGL2] = useState(false);
@@ -253,7 +255,7 @@ export default function PortfolioCanvas() {
             useAsyncProgressiveRenderer
               ? glConfig
               : {
-                  antialias: false,
+                  antialias: true,
                   alpha: false,
                   powerPreference: "high-performance",
                 }
@@ -267,7 +269,7 @@ export default function PortfolioCanvas() {
           <SceneEnvironment assetsReady={assetsReady} />
           <Ground />
           <Suspense fallback={null}>
-            <PhysicsWorld />
+            <PhysicsWorld mapPointer={mapPointer} />
           </Suspense>
           <SceneAssets key={assetVersion} report={report} />
           {mode === "orbit" && <CameraControls onSettled={settle} />}
@@ -291,6 +293,38 @@ export default function PortfolioCanvas() {
         failedAssets={failedAssets}
         onRetry={handleRetry}
       />
+      {mode === "third-person" && (
+        <div className="flight-map" role="group" aria-label="Orientar la nave hacia una isla">
+          <span className="flight-map-title" aria-live="polite">
+            {flightTarget ? `Rumbo a ${ZONES.find(z => z.id === flightTarget)?.label}` : "Elige el rumbo"}
+          </span>
+          <div className="flight-map-chart">
+            <svg viewBox="-90 -56 180 112" aria-hidden="true">
+              <path d="M-35 -25L35 25M-35 25L35 -25" stroke="currentColor" strokeDasharray="2 4" opacity=".45" />
+              <circle r="17" fill="#d6e2be" stroke="#fffdf5" strokeWidth="2" />
+              {ZONES.map(({ id, position: [x,,z], color }) => (
+                <circle key={id} cx={x * 3} cy={z * 3} r="12" fill={color}
+                  stroke={nearbyZone === id || flightTarget === id ? "currentColor" : "#fffdf5"} strokeWidth="2" />
+              ))}
+              <g ref={mapPointer}>
+                <path d="M0 -10L8 8 0 5 -8 8Z" fill="#193b36" stroke="white" strokeWidth="2" strokeLinejoin="round" />
+              </g>
+            </svg>
+            {ZONES.map(({ id, label }) => (
+              <button key={id} type="button" aria-label={`Orientar nave hacia ${label}`}
+                aria-pressed={flightTarget === id}
+                disabled={nearbyZone === id}
+                onMouseDown={event => event.preventDefault()}
+                onClick={event => {
+                  event.currentTarget.closest(".canvas-container")?.querySelector("canvas")?.focus({ preventScroll: true });
+                  setFlightTarget(flightTarget === id ? null : id);
+                }}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <ul className="sr-only" aria-label="Estado de los elementos del mundo">
         {ASSETS.map((asset) => (
           <li
@@ -307,13 +341,6 @@ export default function PortfolioCanvas() {
           </li>
         ))}
       </ul>
-      <nav className="stand-alternatives" aria-label="Proyectos del mundo">
-        {PROJECTS.map((project) => (
-          <a key={project.id} href={projectHref(project.id)}>
-            Abrir {projectTitle(project)}
-          </a>
-        ))}
-      </nav>
       <div
         className={`world-labels${arrived ? " is-ready" : ""}${focus ? " has-focus" : ""}`}
         aria-label="Zonas del mundo"
@@ -322,6 +349,7 @@ export default function PortfolioCanvas() {
           <a
             className={`world-label${focus === zone.id ? " is-active" : ""}${hovered === zone.id ? " is-hovered" : ""}`}
             href={ZONE_DESTINATIONS[zone.id]}
+            hidden={mode === "third-person" && nearbyZone === zone.id}
             data-zone={zone.id}
             key={zone.id}
             style={{ "--zone": zone.color } as CSSProperties}

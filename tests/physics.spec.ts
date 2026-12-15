@@ -101,8 +101,8 @@ test("Rapier gravity, every solid footprint, sliding and four limits hold at dif
       ]);
       const v = movementVector(keys, AVATAR.speed);
       walk(v.x, v.z, 10);
-      expect(Math.abs(avatar.translation().x)).toBeLessThan(13.3);
-      expect(Math.abs(avatar.translation().z)).toBeLessThan(11.3);
+      expect(Math.abs(avatar.translation().x)).toBeLessThan(16.3);
+      expect(Math.abs(avatar.translation().z)).toBeLessThan(14.3);
       expect(avatar.translation().y).toBeGreaterThan(0.4);
     }
   } finally {

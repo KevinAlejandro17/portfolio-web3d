@@ -12,7 +12,7 @@ export const LIGHTING_PRESETS = {
     fillIntensity: 0.55,
     zenith: "#b9d4d4",
     horizon: "#efeede",
-    nadir: "#d9dfcd",
+    nadir: "#89b9c9",
     environmentIntensity: 0.65,
     pavilionSpot: 56,
     focusSpot: 115,

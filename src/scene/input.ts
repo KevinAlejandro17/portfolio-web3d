@@ -30,6 +30,7 @@ export interface VirtualControlState {
   moveX: number;
   moveZ: number;
   sprint: boolean;
+  liftHeld: boolean;
   jumpQueued: boolean;
 }
 
@@ -37,6 +38,7 @@ export const createVirtualControlState = (): VirtualControlState => ({
   moveX: 0,
   moveZ: 0,
   sprint: false,
+  liftHeld: false,
   jumpQueued: false,
 });
 
@@ -100,27 +102,20 @@ export function relativeMovementVector(
   };
 }
 
-export function relativeMovementFromControls(
-  controls: Pick<AvatarControlsState, "forward" | "backward" | "left" | "right">,
-  yaw: number,
-  speed: number,
-  virtualInput?: Pick<VirtualControlState, "moveX" | "moveZ">,
+/** The horizontal axis turns the bow. A small center band keeps straight
+ * approaches stable when a thumb drifts while pushing the stick forward. */
+export function pilotAxes(
+  controls: AvatarControlsState,
+  stick: Pick<VirtualControlState, "moveX" | "moveZ">,
 ) {
-  const keyRight = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
-  const keySouth = (controls.backward ? 1 : 0) - (controls.forward ? 1 : 0);
-  const rightInput = keyRight + (virtualInput?.moveX ?? 0);
-  const southInput = keySouth + (virtualInput?.moveZ ?? 0);
-  const rawLen = Math.hypot(rightInput, southInput);
-  if (rawLen < 1e-4) return { x: 0, z: 0 };
-  const keyboardActive = keyRight !== 0 || keySouth !== 0;
-  const scale = rawLen > 1 || keyboardActive ? rawLen : 1;
-  const normRight = rightInput / scale;
-  const normForward = -southInput / scale;
-  const cosY = Math.cos(yaw);
-  const sinY = Math.sin(yaw);
+  const axis = (value: number) =>
+    Math.sign(value) * Math.max(0, Math.abs(value) - 0.09) / 0.91;
+  const clamp = (value: number) => Math.max(-1, Math.min(1, value));
+  const steer = Number(controls.left) - Number(controls.right);
+  const fine = Number(controls.rotateLeft) - Number(controls.rotateRight);
   return {
-    x: (normRight * cosY - normForward * sinY) * speed,
-    z: (-normRight * sinY - normForward * cosY) * speed,
+    turn: clamp(steer + fine * 0.55 - axis(stick.moveX)),
+    throttle: clamp(Number(controls.forward) - Number(controls.backward) - axis(stick.moveZ)),
   };
 }
 
@@ -137,12 +132,6 @@ export function isSprintActive(
 
 export function yawDeltaFromKeys(keys: ReadonlySet<string>) {
   return (keys.has("KeyQ") ? 1 : 0) - (keys.has("KeyE") ? 1 : 0);
-}
-
-export function yawDeltaFromControls(
-  controls: Pick<AvatarControlsState, "rotateLeft" | "rotateRight">,
-) {
-  return (controls.rotateLeft ? 1 : 0) - (controls.rotateRight ? 1 : 0);
 }
 
 /** One input owner; keyup always clears even when focus has moved to HTML. */

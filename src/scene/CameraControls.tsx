@@ -53,6 +53,7 @@ export default function CameraControls({
   focusRef.current = focus;
   onFocusRef.current = setFocus;
   const { camera, gl, size, invalidate } = useThree();
+  const canvasWasPiloted = useRef(gl.domElement.dataset.cameraMode === "third-person");
   const portrait = size.width < size.height;
   const limits = focus ? FOCUS_LIMITS : LIMITS;
 
@@ -140,9 +141,9 @@ export default function CameraControls({
     if (!started.current) {
       started.current = true;
       orbit.target.copy(view.target);
-      camera.position.copy(introCameraPosition(portrait));
+      if (!canvasWasPiloted.current) camera.position.copy(introCameraPosition(portrait));
       camera.lookAt(view.target);
-      fly(view.position, view.target, 2.4, onSettled);
+      fly(view.position, view.target, canvasWasPiloted.current ? 1.2 : 2.4, onSettled);
       return;
     }
     fly(view.position, view.target, focus ? 1.5 : 1.2);

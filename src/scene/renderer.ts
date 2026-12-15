@@ -194,7 +194,7 @@ export function createStandardWebGL2Renderer(
 ): WebGLRenderer {
   return new WebGLRenderer({
     canvas,
-    antialias: false,
+    antialias: true,
     alpha: false,
     powerPreference: "high-performance",
   });
@@ -235,7 +235,7 @@ export async function createProgressiveRenderer(
       probeCanvas.height = 1;
       probeRenderer = new WebGPURenderer({
         canvas: probeCanvas,
-        antialias: false,
+        antialias: true,
         alpha: false,
         powerPreference: "high-performance",
       }) as unknown as WebGpuRendererLike;
@@ -250,7 +250,7 @@ export async function createProgressiveRenderer(
       touchedLiveCanvas = true;
       liveRenderer = new WebGPURenderer({
         canvas,
-        antialias: false,
+        antialias: true,
         alpha: false,
         powerPreference: "high-performance",
       }) as unknown as WebGpuRendererLike;

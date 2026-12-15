@@ -17,7 +17,7 @@ export const ZONES: readonly Zone[] = [
     label: "Sobre mí",
     color: "#6a9e8d",
     tagline: "Quién soy, cómo trabajo y qué me mueve a construir.",
-    position: [-8.0, 0, -6.2],
+    position: [-11.5, 0, -8.2],
   },
   {
     id: "projects",
@@ -25,7 +25,7 @@ export const ZONES: readonly Zone[] = [
     label: "Proyectos",
     color: "#738fba",
     tagline: "Una galería de proyectos con su contexto y resultados.",
-    position: [8.0, 0, -6.2],
+    position: [11.5, 0, -8.2],
   },
   {
     id: "skills",
@@ -33,7 +33,7 @@ export const ZONES: readonly Zone[] = [
     label: "Habilidades",
     color: "#d89477",
     tagline: "Lenguajes y herramientas con los que doy forma a las ideas.",
-    position: [-8.0, 0, 6.2],
+    position: [-11.5, 0, 8.2],
   },
   {
     id: "contact",
@@ -41,12 +41,12 @@ export const ZONES: readonly Zone[] = [
     label: "Contacto",
     color: "#d9ba71",
     tagline: "Escríbeme y conversemos sobre tu próxima idea.",
-    position: [8.0, 0, 6.2],
+    position: [11.5, 0, 8.2],
   },
 ];
 
-export const INITIAL_CAMERA: [number, number, number] = [22, 19, 27];
-export const CAMERA_TARGET: [number, number, number] = [0, 0.8, 0];
+export const INITIAL_CAMERA: [number, number, number] = [0, 32, 31];
+export const CAMERA_TARGET: [number, number, number] = [0, 0, 0];
 
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" &&

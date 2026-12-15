@@ -1,13 +1,12 @@
 import { ZONES } from "./world";
 
 export const GRAVITY: [number, number, number] = [0, -9.81, 0];
-export const SPAWN: [number, number, number] = [0, 0.8, 9.2];
+export const SPAWN: [number, number, number] = [0, 1.1, 4.55];
 export const AVATAR = {
   radius: 0.28,
   halfHeight: 0.3,
-  speed: 4.2,
-  sprintSpeed: 7.0,
-  jumpSpeed: 5.0,
+  speed: 5.4,
+  sprintSpeed: 8.6,
 };
 
 const bitmask = (groups: readonly number[]) =>
@@ -27,11 +26,11 @@ export const COLLISION_GROUPS = {
 
 export const FLOOR = {
   position: [0, -0.3, 0],
-  half: [14.0, 0.2, 12.0],
+  half: [17, 0.2, 15],
 } as const;
 export const PLAZA_COLLIDER = {
-  position: [0, 0, 0] as [number, number, number],
-  args: [0.3, 1.55] as [number, number],
+  position: [0, 1.35, 0] as [number, number, number],
+  args: [1.55, 1.55] as [number, number],
 };
 export const PLAZA_DAIS_SURFACE = {
   position: [0, 0.05, 0] as [number, number, number],
@@ -50,12 +49,12 @@ export const OBSTACLES = ZONES.map((zone) => ({
 export const ZONE_SENSORS = ZONES.map((zone) => ({
   zoneId: zone.id,
   name: `zone-sensor-${zone.id}`,
-  position: [zone.position[0], 1.15, zone.position[2]] as [
+  position: [zone.position[0], 3.2, zone.position[2]] as [
     number,
     number,
     number,
   ],
-  half: [3.75, 1.35, 3.25] as [number, number, number],
+  half: [4.35, 3.6, 4.25] as [number, number, number],
 }));
 
 export interface DynamicPlazaProp {
@@ -76,7 +75,7 @@ export const PLAZA_PROPS: readonly DynamicPlazaProp[] = [
     radius: 0.32,
     color: "#6a9e8d",
     accentColor: "#d9ba71",
-    position: [-2.35, 0.55, 0.35],
+    position: [-3.12, 0.55, 0.35],
   },
   {
     id: "orb-cobalt",
@@ -85,7 +84,7 @@ export const PLAZA_PROPS: readonly DynamicPlazaProp[] = [
     radius: 0.34,
     color: "#738fba",
     accentColor: "#faf8f1",
-    position: [2.35, 0.55, -0.35],
+    position: [3.12, 0.55, -0.35],
   },
   {
     id: "orb-ochre",
@@ -94,25 +93,25 @@ export const PLAZA_PROPS: readonly DynamicPlazaProp[] = [
     radius: 0.3,
     color: "#d9ba71",
     accentColor: "#193b36",
-    position: [0.35, 0.55, -2.4],
+    position: [0.35, 0.55, -2.7],
   },
 ];
 
 export const KINEMATIC_PLATFORM = {
   id: "kinematic-compass-dais",
-  basePosition: [0, 0.08, -5.4] as [number, number, number],
+  basePosition: [0, 0.19, SPAWN[2]] as [number, number, number],
   halfHeight: 0.06,
   radius: 1.25,
-  amplitudeY: 0.12,
+  amplitudeY: 0.035,
   speed: 1.1,
   spinSpeed: 0.45,
 } as const;
-// Walls enclose a rectangle inside the 30 × 26 island's rounded edges; no corner gaps.
+// Keep the flight envelope around all five islands.
 export const BOUNDARIES = [
-  { id: "west", position: [-13.6, 1.2, 0], half: [0.15, 1.5, 11.75] },
-  { id: "east", position: [13.6, 1.2, 0], half: [0.15, 1.5, 11.75] },
-  { id: "north", position: [0, 1.2, -11.6], half: [13.75, 1.5, 0.15] },
-  { id: "south", position: [0, 1.2, 11.6], half: [13.75, 1.5, 0.15] },
+  { id: "west", position: [-16.6, 3, 0], half: [0.15, 4, 14.75] },
+  { id: "east", position: [16.6, 3, 0], half: [0.15, 4, 14.75] },
+  { id: "north", position: [0, 3, -14.6], half: [16.75, 4, 0.15] },
+  { id: "south", position: [0, 3, 14.6], half: [16.75, 4, 0.15] },
 ] satisfies {
   id: string;
   position: [number, number, number];

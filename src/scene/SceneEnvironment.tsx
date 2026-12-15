@@ -69,8 +69,7 @@ class EnvironmentErrorBoundary extends Component<
 }
 
 /**
- * Baked one-shot contact shadows (`frames={1}`, `resolution={256}`) under the plaza and
- * the 4 static pavilions.
+ * Baked one-shot contact shadows (`frames={1}`, `resolution={256}`) under the central lettering.
  *
  * BakeShadows evaluation: `<BakeShadows />` sets `gl.shadowMap.autoUpdate = false`, which would
  * freeze the real-time shadow of the third-person avatar, the dynamic plaza spheres, and the
@@ -84,7 +83,7 @@ export const StaticContactShadows = memo(function StaticContactShadows() {
       <ContactShadows
         ref={skipRaycast}
         position={[0, 0.094, 0]}
-        scale={[22, 18]}
+        scale={[5.6, 5.6]}
         frames={1}
         resolution={256}
         far={3.8}
@@ -343,7 +342,7 @@ function GalleryScreenAreaLight({
     ensureRectAreaLightUniforms();
     const area = lightRef.current;
     if (area) {
-      area.lookAt(8.15, 1.4, -6.15);
+      area.lookAt(11.5, 1.4, -8.2);
       area.updateMatrixWorld();
     }
   }, []);
@@ -351,7 +350,7 @@ function GalleryScreenAreaLight({
   return (
     <rectAreaLight
       ref={lightRef}
-      position={[8.15, 2.2, -4.35]}
+      position={[11.5, 2.2, -6.4]}
       width={3.2}
       height={1.5}
       color={color}

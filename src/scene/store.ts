@@ -31,6 +31,7 @@ function resetVirtualInputState(input: VirtualControlState) {
   input.moveX = 0;
   input.moveZ = 0;
   input.sprint = false;
+  input.liftHeld = false;
   input.jumpQueued = false;
 }
 
@@ -40,6 +41,7 @@ export interface PortfolioState {
   focus: ZoneId | null;
   hovered: ZoneId | null;
   nearbyZone: ZoneId | null;
+  flightTarget: ZoneId | null;
   activeProp: string | null;
   avatarAnimation: AvatarAnimation;
   debugMode: boolean;
@@ -58,6 +60,7 @@ export interface PortfolioState {
   setFocus: (focus: ZoneId | null) => void;
   setHovered: (hovered: ZoneId | null) => void;
   setNearbyZone: (zone: ZoneId | null) => void;
+  setFlightTarget: (zone: ZoneId | null) => void;
   setActiveProp: (propId: string | null) => void;
   setAvatarAnimation: (animation: AvatarAnimation) => void;
   setDebugMode: (enabled: boolean) => void;
@@ -86,6 +89,7 @@ export const usePortfolioStore = create<PortfolioState>()((set, get) => ({
   focus: null,
   hovered: null,
   nearbyZone: null,
+  flightTarget: null,
   activeProp: null,
   avatarAnimation: "Idle",
   debugMode: initialDebug,
@@ -103,6 +107,7 @@ export const usePortfolioStore = create<PortfolioState>()((set, get) => ({
     resetVirtualInputState(get().virtualInput);
     set({
       mode,
+      flightTarget: null,
       focus: null,
       nearbyZone: null,
       activeProp: null,
@@ -113,6 +118,7 @@ export const usePortfolioStore = create<PortfolioState>()((set, get) => ({
   setFocus: (focus) => set({ focus }),
   setHovered: (hovered) => set({ hovered }),
   setNearbyZone: (nearbyZone) => set({ nearbyZone }),
+  setFlightTarget: (flightTarget) => set({ flightTarget }),
   setActiveProp: (activeProp) => set({ activeProp }),
   setAvatarAnimation: (avatarAnimation) => {
     if (get().avatarAnimation !== avatarAnimation) {
@@ -141,7 +147,10 @@ export const usePortfolioStore = create<PortfolioState>()((set, get) => ({
 
   enterSensorZone: (zone) => {
     if (get().mode !== "third-person") return;
-    set({ nearbyZone: zone, focus: zone });
+    set((s) => ({
+      nearbyZone: zone, focus: zone,
+      flightTarget: s.flightTarget === zone ? null : s.flightTarget,
+    }));
   },
   exitSensorZone: (zone) => {
     const state = get();
@@ -163,6 +172,7 @@ export const usePortfolioStore = create<PortfolioState>()((set, get) => ({
     set((state) => ({
       focus: null,
       hovered: null,
+      flightTarget: null,
       nearbyZone: null,
       activeProp: null,
       avatarAnimation: "Idle",

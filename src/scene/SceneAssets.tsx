@@ -1,19 +1,15 @@
 import { useEffect, useMemo, useRef, Component, Suspense, type ReactNode } from "react";
 import {
-  Center,
   Float,
   RoundedBox,
-  Text3D,
   useGLTF,
   useTexture,
 } from "@react-three/drei";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Group, MathUtils, Mesh, MeshLambertMaterial } from "three";
-import type { AvatarAnimation } from "./input";
 import {
   ASSETS,
   DRACO_DECODER_PATH,
-  FONT_3D_URL,
   MATCAP_URL,
   STONE_COLOR_URL,
   STONE_DISPLACEMENT_URL,
@@ -91,21 +87,6 @@ class AssetBoundary extends Component<
   render() {
     return this.state.failed ? <Placeholder failed /> : this.props.children;
   }
-}
-
-// Reuse the original GLB and loader cache for the moving visitor. Failure stays local.
-export function VisitorModel({
-  animation = "Idle",
-}: {
-  animation?: AvatarAnimation;
-}) {
-  return (
-    <group scale={0.45} position={[0, -0.706, 0]} rotation={[0, Math.PI, 0]}>
-      <AssetBoundary id="avatar" report={() => {}}>
-        <AvatarModel animation={animation} hidePlinth />
-      </AssetBoundary>
-    </group>
-  );
 }
 
 const NOOP_RAYCAST = () => {};
@@ -290,48 +271,6 @@ function ZoneStage({
             <meshLambertMaterial color="#193b36" />
           </mesh>
         ))}
-        {/* Back architectural sign arch with 3D beveled title */}
-        <group position={[0, 0.08, -2.55]}>
-          {(() => {
-            const archHeight = zone.id === "contact" ? 2.85 : 3.55;
-            return (
-              <>
-                {[-2.15, 2.15].map((px) => (
-                  <mesh key={px} position={[px, archHeight / 2, 0]} castShadow>
-                    <boxGeometry args={[0.14, archHeight, 0.14]} />
-                    <meshLambertMaterial color="#193b36" />
-                  </mesh>
-                ))}
-                <mesh position={[0, archHeight - 0.08, 0]} castShadow>
-                  <boxGeometry args={[4.6, 0.44, 0.18]} />
-                  <meshLambertMaterial color="#193b36" />
-                </mesh>
-                <mesh position={[0, archHeight - 0.33, 0]}>
-                  <boxGeometry args={[4.4, 0.08, 0.2]} />
-                  <meshLambertMaterial color={zone.color} />
-                </mesh>
-                <Suspense fallback={null}>
-                  <Center position={[0, archHeight - 0.06, 0.11]}>
-                    <Text3D
-                      font={FONT_3D_URL}
-                      size={0.21}
-                      height={0.04}
-                      curveSegments={1}
-                      bevelEnabled
-                      bevelThickness={0.01}
-                      bevelSize={0.008}
-                      bevelSegments={1}
-                      raycast={() => {}}
-                    >
-                      {`${zone.number} · ${zone.label.toUpperCase()}`}
-                      <meshLambertMaterial color="#faf8f1" />
-                    </Text3D>
-                  </Center>
-                </Suspense>
-              </>
-            );
-          })()}
-        </group>
         {children}
       </group>
       <group position={[0, 4.45, 0]}>
