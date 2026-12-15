@@ -783,3 +783,213 @@ test("audio mute toggle, video texture and lazy ?debug=1 mode (Leva, useHelper, 
   ]);
   expect(errors).toEqual([]);
 });
+
+test("quality selector switches Alta/Baja (DPR, shadows, shader uniforms) with zero console errors or mobile overflow", async ({
+  browser,
+  page,
+}, testInfo) => {
+  const baseURL = testInfo.project.use.baseURL ?? "http://127.0.0.1:4173";
+
+  // 1. High-DPI desktop context verifies real DPR scaling (1.5 in Alta vs 1 in Baja)
+  const hiDpiContext = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 1000 },
+    deviceScaleFactor: 2,
+  });
+  const hiDpiPage = await hiDpiContext.newPage();
+  const hiDpiErrors: string[] = [];
+  const hiDpiRequests: string[] = [];
+  hiDpiPage.on("request", (r) => hiDpiRequests.push(r.url()));
+  hiDpiPage.on("pageerror", (error) => hiDpiErrors.push(error.message));
+  hiDpiPage.on("console", (message) => {
+    if (message.type() === "error") hiDpiErrors.push(message.text());
+  });
+
+  try {
+    await hiDpiPage.goto("/#exploracion");
+    await expect(
+      hiDpiPage.locator("[data-asset][data-state=ready]"),
+    ).toHaveCount(4);
+
+    const container = hiDpiPage.locator(".canvas-container");
+    const canvas = hiDpiPage.locator("canvas");
+    const qualitySelect = hiDpiPage.getByLabel("Calidad gráfica");
+
+    await expect(qualitySelect).toHaveValue("high");
+    await expect(container).toHaveAttribute("data-quality", "high");
+    await expect(canvas).toHaveAttribute("data-pixel-ratio", "1.5");
+    await expect(canvas).toHaveAttribute("data-shadow-map", "percentage");
+    await expect(canvas).toHaveAttribute("data-plaza-shader", "active");
+    await expect(canvas).toHaveAttribute("data-zone-ring-shader", "active");
+    await expect
+      .poll(async () => (await canvas.evaluate((el) => el.width)))
+      .toBe(2160);
+
+    await qualitySelect.selectOption("low");
+    await expect(container).toHaveAttribute("data-quality", "low");
+    await expect(canvas).toHaveAttribute("data-pixel-ratio", "1");
+    await expect(canvas).toHaveAttribute("data-shadow-map", "basic");
+    await expect
+      .poll(async () => (await canvas.evaluate((el) => el.width)))
+      .toBe(1440);
+
+    await qualitySelect.selectOption("high");
+    await expect(container).toHaveAttribute("data-quality", "high");
+    await expect(canvas).toHaveAttribute("data-pixel-ratio", "1.5");
+    await expect(canvas).toHaveAttribute("data-shadow-map", "percentage");
+
+    expect([
+      ...new Set(hiDpiRequests.map((url) => new URL(url).origin)),
+    ]).toEqual(["http://127.0.0.1:4173"]);
+    expect(hiDpiErrors).toEqual([]);
+  } finally {
+    await hiDpiContext.close();
+  }
+
+  // 2. Mobile 390x844 layout keeps Calidad selector inside bounds with zero horizontal overflow
+  const mobileErrors: string[] = [];
+  page.on("pageerror", (error) => mobileErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") mobileErrors.push(message.text());
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ready(page);
+  const mobileQuality = page.getByLabel("Calidad gráfica");
+  await expect(mobileQuality).toBeVisible();
+  const box = (await mobileQuality.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await mobileQuality.selectOption("low");
+  await expect(page.locator(".canvas-container")).toHaveAttribute(
+    "data-quality",
+    "low",
+  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBe(390);
+  expect(mobileErrors).toEqual([]);
+});
+
+test("progressive WebGPU detection and failure fallback resolve cleanly to WebGL 2 with custom GLSL shaders and single origin", async ({
+  page,
+  browser,
+}, testInfo) => {
+  const baseURL = testInfo.project.use.baseURL ?? "http://127.0.0.1:4173";
+
+  // 1. Standard #exploracion keeps WebGL 2 default and never fetches three.webgpu
+  const normalRequests: string[] = [];
+  const normalErrors: string[] = [];
+  page.on("request", (r) => normalRequests.push(r.url()));
+  page.on("pageerror", (error) => normalErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") normalErrors.push(message.text());
+  });
+
+  await ready(page);
+  const container = page.locator(".canvas-container");
+  const canvas = page.locator("canvas");
+  await expect(container).toHaveAttribute("data-renderer-backend", "webgl2");
+  await expect(container).toHaveAttribute(
+    "data-webgpu-available",
+    /^(true|false)$/,
+  );
+  await expect(canvas).toHaveAttribute("data-plaza-shader", "active");
+  await expect(canvas).toHaveAttribute("data-zone-ring-shader", "active");
+  expect(normalRequests.some((url) => /three\.webgpu/i.test(url))).toBe(false);
+  expect([
+    ...new Set(normalRequests.map((url) => new URL(url).origin)),
+  ]).toEqual(["http://127.0.0.1:4173"]);
+  expect(normalErrors).toEqual([]);
+
+  // 2. Opt-in ?renderer=webgpu in headless Chromium without adapter falls back cleanly to WebGL 2
+  const optInRequests: string[] = [];
+  const optInErrors: string[] = [];
+  const optInCtx = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 1000 },
+  });
+  const optInPage = await optInCtx.newPage();
+  optInPage.on("request", (r) => optInRequests.push(r.url()));
+  optInPage.on("pageerror", (error) => optInErrors.push(error.message));
+  optInPage.on("console", (message) => {
+    if (message.type() === "error") optInErrors.push(message.text());
+  });
+  try {
+    await optInPage.goto("/?renderer=webgpu#exploracion");
+    await expect(
+      optInPage.locator("[data-asset][data-state=ready]"),
+    ).toHaveCount(4);
+    await expect(optInPage.locator(".canvas-container")).toHaveAttribute(
+      "data-renderer-backend",
+      "webgl2",
+    );
+    await expect(optInPage.locator("canvas")).toHaveAttribute(
+      "data-plaza-shader",
+      "active",
+    );
+    await expect(optInPage.locator("canvas")).toHaveAttribute(
+      "data-zone-ring-shader",
+      "active",
+    );
+    expect([
+      ...new Set(optInRequests.map((url) => new URL(url).origin)),
+    ]).toEqual(["http://127.0.0.1:4173"]);
+    expect(optInErrors).toEqual([]);
+  } finally {
+    await optInCtx.close();
+  }
+
+  // 3. Simulated WebGPU device init failure falls back cleanly to WebGL 2 without SceneBoundary crash
+  const failCtx = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 1000 },
+  });
+  const failPage = await failCtx.newPage();
+  const failErrors: string[] = [];
+  const failRequests: string[] = [];
+  failPage.on("request", (r) => failRequests.push(r.url()));
+  failPage.on("pageerror", (error) => failErrors.push(error.message));
+  failPage.on("console", (message) => {
+    if (message.type() === "error") failErrors.push(message.text());
+  });
+  await failPage.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", {
+      configurable: true,
+      value: {
+        requestAdapter: async () => ({
+          requestDevice: async () => {
+            throw new Error("Simulated WebGPU init failure");
+          },
+        }),
+      },
+    });
+  });
+  try {
+    await failPage.goto("/?renderer=webgpu#exploracion");
+    await expect(
+      failPage.locator("[data-asset][data-state=ready]"),
+    ).toHaveCount(4);
+    await expect(failPage.locator(".canvas-container")).toHaveAttribute(
+      "data-renderer-backend",
+      "webgl2",
+    );
+    await expect(failPage.locator(".canvas-container")).toHaveAttribute(
+      "data-renderer-fallback",
+      "webgpu-init-failed",
+    );
+    await expect(failPage.locator("canvas")).toHaveAttribute(
+      "data-plaza-shader",
+      "active",
+    );
+    await expect(failPage.locator("canvas")).toHaveAttribute(
+      "data-zone-ring-shader",
+      "active",
+    );
+    expect([
+      ...new Set(failRequests.map((url) => new URL(url).origin)),
+    ]).toEqual(["http://127.0.0.1:4173"]);
+    expect(failErrors).toEqual([]);
+  } finally {
+    await failCtx.close();
+  }
+});

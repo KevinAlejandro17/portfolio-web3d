@@ -161,10 +161,21 @@ const CLOUD_CLUSTERS: readonly {
   { seed: 67, position: [36, 9, -22], bounds: [9.0, 2.5, 4.2], scale: 1.4, volume: 6.6, opacity: 0.78 },
 ];
 
-function AtmosphereClouds({ preset }: { preset: LightingPreset }) {
+function AtmosphereClouds({
+  preset,
+  quality,
+}: {
+  preset: LightingPreset;
+  quality: "high" | "low";
+}) {
   const group = useRef<Group>(null);
   const reducedMotion = prefersReducedMotion();
   const light = LIGHTING_PRESETS[preset];
+  const clusters =
+    quality === "low" ? CLOUD_CLUSTERS.slice(0, 3) : CLOUD_CLUSTERS;
+  const segments = quality === "low" ? 2 : 4;
+  const limit = quality === "low" ? 8 : 24;
+
   useFrame((_, delta) => {
     if (group.current && !reducedMotion) group.current.rotation.y += delta * 0.005;
   });
@@ -176,16 +187,16 @@ function AtmosphereClouds({ preset }: { preset: LightingPreset }) {
       }}
       name="clouds"
     >
-      <Clouds ref={skipRaycast} texture={CLOUD_TEXTURE_URL} limit={24} frustumCulled={false}>
-        {CLOUD_CLUSTERS.map((cluster) => (
+      <Clouds ref={skipRaycast} texture={CLOUD_TEXTURE_URL} limit={limit} frustumCulled={false}>
+        {clusters.map((cluster) => (
           <Cloud
             key={cluster.seed}
             seed={cluster.seed}
-            segments={4}
+            segments={segments}
             position={cluster.position}
             bounds={cluster.bounds}
             scale={cluster.scale}
-            volume={cluster.volume}
+            volume={quality === "low" ? cluster.volume * 0.72 : cluster.volume}
             opacity={cluster.opacity * light.cloudOpacityScale}
             fade={16}
             growth={3}
@@ -362,21 +373,37 @@ export default function SceneEnvironment({
   const light = LIGHTING_PRESETS[preset];
   const reducedMotion = prefersReducedMotion();
 
-  const ambientIntensity = debugOverrides?.ambient ?? light.ambient;
+  const isLowQuality = quality === "low";
+  const ambientIntensity =
+    debugOverrides?.ambient ?? light.ambient + (isLowQuality ? 0.08 : 0);
+  const hemisphereIntensity = light.hemisphere + (isLowQuality ? 0.16 : 0);
   const sunIntensity = debugOverrides?.sunIntensity ?? light.sun;
   const environmentIntensity =
     debugOverrides?.environmentIntensity ?? light.environmentIntensity;
   const plazaBeacon = debugOverrides?.plazaBeacon ?? light.plazaBeacon;
   const fogNear = debugOverrides?.fogNear ?? 75;
   const fogFar = debugOverrides?.fogFar ?? 190;
-  const shadowSize = quality === "low" ? 512 : light.shadowSize;
+  const shadowSize = isLowQuality ? 512 : light.shadowSize;
+  const secondaryLightScale = isLowQuality ? 0.55 : 1;
+
+  // Dispose directional shadow map render target whenever quality changes shadowSize so Three reallocates.
+  useEffect(() => {
+    const sun = sceneLightRefs.sun.current;
+    if (!sun) return;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
+    if (sun.shadow.map) {
+      sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
+    sun.shadow.needsUpdate = true;
+  }, [shadowSize]);
 
   // Preload alternate local HDRI lazily after initial assets are ready so preset switching stays instant without delaying startup.
   useEffect(() => {
-    if (!assetsReady) return;
+    if (!assetsReady || isLowQuality) return;
     useEnvironment.preload({ files: ENV_HDR_URLS.daylight });
     useEnvironment.preload({ files: ENV_HDR_URLS.evening });
-  }, [assetsReady]);
+  }, [assetsReady, isLowQuality]);
 
   const pavilionSpots = useMemo(
     () =>
@@ -406,14 +433,16 @@ export default function SceneEnvironment({
     <>
       <color attach="background" args={[light.horizon]} />
 
-      <EnvironmentErrorBoundary>
-        <Suspense fallback={null}>
-          <Environment
-            files={ENV_HDR_URLS[preset]}
-            environmentIntensity={environmentIntensity}
-          />
-        </Suspense>
-      </EnvironmentErrorBoundary>
+      {!isLowQuality && (
+        <EnvironmentErrorBoundary>
+          <Suspense fallback={null}>
+            <Environment
+              files={ENV_HDR_URLS[preset]}
+              environmentIntensity={environmentIntensity}
+            />
+          </Suspense>
+        </EnvironmentErrorBoundary>
+      )}
 
       {preset === "daylight" && light.sky && (
         <group ref={skipRaycast} renderOrder={-2}>
@@ -452,7 +481,7 @@ export default function SceneEnvironment({
       <fog attach="fog" args={[light.horizon, fogNear, fogFar]} />
       <ambientLight intensity={ambientIntensity} />
       <hemisphereLight
-        args={[light.hemisphereSky, light.hemisphereGround, light.hemisphere]}
+        args={[light.hemisphereSky, light.hemisphereGround, hemisphereIntensity]}
       />
       <directionalLight
         ref={sceneLightRefs.sun}
@@ -485,49 +514,54 @@ export default function SceneEnvironment({
             targetPosition={spot.target}
             color={spot.color}
             intensity={
-              focus === spot.id ? light.pavilionSpot * 1.45 : light.pavilionSpot
+              (focus === spot.id
+                ? light.pavilionSpot * 1.45
+                : light.pavilionSpot) * secondaryLightScale
             }
             angle={0.48}
             penumbra={0.62}
             distance={22}
           />
         ))}
-      <FocusSpotLight focus={focus} baseIntensity={light.focusSpot} />
+      <FocusSpotLight
+        focus={focus}
+        baseIntensity={light.focusSpot * secondaryLightScale}
+      />
 
       {/* Central lighthouse crystal glow */}
       <pointLight
         ref={sceneLightRefs.beaconPoint}
         position={[0, 3.3, 0]}
         color="#ffdba8"
-        intensity={plazaBeacon}
+        intensity={plazaBeacon * (isLowQuality ? 0.72 : 1)}
         distance={16}
         decay={2}
       />
 
       {/* Area light wash in front of the 02 · Proyectos gallery screens */}
       <GalleryScreenAreaLight
-        intensity={light.rectAreaIntensity}
+        intensity={light.rectAreaIntensity * (isLowQuality ? 0.5 : 1)}
         color={light.rectAreaColor}
       />
 
-      {quality === "high" && (
-        <Suspense fallback={null}>
-          <AtmosphereClouds preset={preset} />
-        </Suspense>
+      <Suspense fallback={null}>
+        <AtmosphereClouds preset={preset} quality={quality} />
+      </Suspense>
+      {!isLowQuality && (
+        <group ref={skipRaycast}>
+          <Sparkles
+            count={32}
+            scale={[28, 7, 24]}
+            position={[0, 3.4, 0]}
+            size={2.6}
+            speed={reducedMotion ? 0 : 0.22}
+            opacity={light.sparkleOpacity}
+            color={light.sparkleColor}
+            noise={0.7}
+          />
+        </group>
       )}
-      <group ref={skipRaycast}>
-        <Sparkles
-          count={quality === "low" ? 12 : 32}
-          scale={[28, 7, 24]}
-          position={[0, 3.4, 0]}
-          size={2.6}
-          speed={reducedMotion ? 0 : 0.22}
-          opacity={light.sparkleOpacity}
-          color={light.sparkleColor}
-          noise={0.7}
-        />
-      </group>
-      {assetsReady && quality === "high" && <StaticContactShadows />}
+      {assetsReady && !isLowQuality && <StaticContactShadows />}
     </>
   );
 }

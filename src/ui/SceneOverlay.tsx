@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { CameraMode } from "../scene/input";
 import type { LightingPreset } from "../scene/lighting";
-import { usePortfolioStore } from "../scene/store";
+import { usePortfolioStore, type QualityLevel } from "../scene/store";
 import { ZONES, type ZoneId } from "../scene/world";
 import Icon from "./Icon";
 import { ZONE_DESTINATIONS } from "./routes";
@@ -120,6 +120,7 @@ function Tour({
 export default function SceneOverlay({ onBack }: { onBack: () => void }) {
   const mode = usePortfolioStore((s) => s.mode);
   const lighting = usePortfolioStore((s) => s.lighting);
+  const quality = usePortfolioStore((s) => s.quality);
   const focus = usePortfolioStore((s) => s.focus);
   const nearbyZone = usePortfolioStore((s) => s.nearbyZone);
   const debugPhysics = usePortfolioStore((s) => s.debugPhysics);
@@ -128,6 +129,7 @@ export default function SceneOverlay({ onBack }: { onBack: () => void }) {
 
   const setMode = usePortfolioStore((s) => s.setMode);
   const setLighting = usePortfolioStore((s) => s.setLighting);
+  const setQuality = usePortfolioStore((s) => s.setQuality);
   const setFocus = usePortfolioStore((s) => s.setFocus);
   const toggleDebugPhysics = usePortfolioStore((s) => s.toggleDebugPhysics);
   const setDebugMode = usePortfolioStore((s) => s.setDebugMode);
@@ -231,6 +233,25 @@ export default function SceneOverlay({ onBack }: { onBack: () => void }) {
             >
               <option value="daylight">Día</option>
               <option value="evening">Atardecer</option>
+            </select>
+          </label>
+          <label className="camera-mode quality-mode">
+            Calidad
+            <select
+              value={quality}
+              onChange={(event) => {
+                const next = event.target.value as QualityLevel;
+                setQuality(next);
+                setAnnouncement(
+                  next === "low"
+                    ? "Calidad gráfica reducida."
+                    : "Calidad gráfica alta.",
+                );
+              }}
+              aria-label="Calidad gráfica"
+            >
+              <option value="high">Alta</option>
+              <option value="low">Baja</option>
             </select>
           </label>
           <button

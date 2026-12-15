@@ -1,10 +1,4 @@
-import {
-  Component,
-  Suspense,
-  useEffect,
-  useRef,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, Component, Suspense, type ReactNode } from "react";
 import {
   Center,
   Float,
@@ -33,6 +27,7 @@ import AvatarModel from "./models/AvatarModel";
 import ContactModel from "./models/ContactModel";
 import GalleryModel from "./models/GalleryModel";
 import SkillsModel from "./models/SkillsModel";
+import { createZoneRingMaterial } from "./shaders/ZoneRingShader";
 import { usePortfolioStore } from "./store";
 import { setCanvasCursor } from "./useInteraction";
 import {
@@ -113,10 +108,13 @@ export function VisitorModel({
   );
 }
 
+const NOOP_RAYCAST = () => {};
+
 /**
  * Architectural 7.2 × 6.2 zone pavilion stage: glowing rim, stone deck,
  * corner bollards, 3D extruded zone title, floating beacon marker,
- * click-to-focus, double-click-to-navigate, and right-click context focus.
+ * custom GLSL cartographic perimeter ring, click-to-focus, double-click-to-navigate,
+ * and right-click context focus.
  */
 function ZoneStage({
   zone,
@@ -136,16 +134,45 @@ function ZoneStage({
   const lift = useRef<Group>(null);
   const marker = useRef<Mesh>(null);
   const rim = useRef<MeshLambertMaterial>(null);
+  const rendererBackend = usePortfolioStore((s) => s.rendererBackend);
   const { gl } = useThree();
   const reducedMotion = prefersReducedMotion();
 
+  const ringMaterial = useMemo(
+    () => createZoneRingMaterial(zone.color),
+    [zone.color],
+  );
+
   useEffect(() => {
     const canvas = gl.domElement;
-    return () => setCanvasCursor(canvas, `stage-${zone.id}`, false);
-  }, [gl, zone.id]);
+    canvas.dataset.zoneRingShader =
+      rendererBackend === "webgpu" ? "webgpu-fallback" : "active";
+    return () => {
+      setCanvasCursor(canvas, `stage-${zone.id}`, false);
+      delete canvas.dataset.zoneRingShader;
+      ringMaterial.dispose();
+    };
+  }, [gl, zone.id, ringMaterial, rendererBackend]);
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     const level = active ? 1 : highlighted ? 0.6 : 0;
+    const isLowQuality = usePortfolioStore.getState().quality === "low";
+    const ringUniforms = ringMaterial.uniforms;
+    ringUniforms.uTime.value = reducedMotion ? 0 : clock.elapsedTime;
+    ringUniforms.uActive.value = MathUtils.damp(
+      ringUniforms.uActive.value,
+      active ? 1 : 0,
+      7,
+      delta,
+    );
+    ringUniforms.uHover.value = MathUtils.damp(
+      ringUniforms.uHover.value,
+      highlighted ? 1 : 0,
+      8,
+      delta,
+    );
+    ringUniforms.uLowQuality.value = isLowQuality ? 1 : 0;
+
     if (rim.current)
       rim.current.emissiveIntensity = MathUtils.damp(
         rim.current.emissiveIntensity,
@@ -207,6 +234,24 @@ function ZoneStage({
         setCanvasCursor(gl.domElement, `stage-${zone.id}`, false);
       }}
     >
+      <mesh
+        name={`zone-ring-${zone.id}`}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, -0.084, 0]}
+        raycast={NOOP_RAYCAST}
+        renderOrder={1}
+        material={rendererBackend === "webgpu" ? undefined : ringMaterial}
+      >
+        <planeGeometry args={[9.0, 8.0]} />
+        {rendererBackend === "webgpu" && (
+          <meshBasicMaterial
+            color={zone.color}
+            transparent
+            opacity={active ? 0.42 : highlighted ? 0.28 : 0.16}
+            depthWrite={false}
+          />
+        )}
+      </mesh>
       <RoundedBox
         args={[7.48, 0.16, 6.48]}
         radius={0.07}

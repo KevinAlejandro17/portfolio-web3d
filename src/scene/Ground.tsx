@@ -14,6 +14,7 @@ import {
   DoubleSide,
   IcosahedronGeometry,
   InstancedMesh,
+  MathUtils,
   Mesh,
   MeshLambertMaterial,
   MirroredRepeatWrapping,
@@ -34,6 +35,10 @@ import {
   STONE_OCCLUSION_URL,
   STONE_ROUGHNESS_URL,
 } from "./assets";
+import {
+  PLAZA_BEACON_FRAGMENT_SHADER,
+  createPlazaBeaconMaterial,
+} from "./shaders/PlazaBeaconShader";
 import { BOUNDARIES } from "./physics";
 import { usePortfolioStore } from "./store";
 import { ZONES, prefersReducedMotion } from "./world";
@@ -481,6 +486,87 @@ const PLAZA_LANTERNS: [number, number][] = [
   [1.25, 3.85],
 ];
 
+/** Custom GLSL cartographic aura rings around the central lighthouse & dais. */
+function PlazaBeaconAura() {
+  const rendererBackend = usePortfolioStore((s) => s.rendererBackend);
+  const { gl } = useThree();
+  const reducedMotion = prefersReducedMotion();
+
+  const material = useMemo(() => createPlazaBeaconMaterial(), []);
+
+  useEffect(() => {
+    gl.domElement.dataset.plazaShader =
+      rendererBackend === "webgpu"
+        ? "webgpu-fallback"
+        : PLAZA_BEACON_FRAGMENT_SHADER.length > 0
+          ? "active"
+          : "inactive";
+    return () => {
+      delete gl.domElement.dataset.plazaShader;
+      material.dispose();
+    };
+  }, [gl, material, rendererBackend]);
+
+  useFrame(({ clock }, delta) => {
+    const { lighting, quality } = usePortfolioStore.getState();
+    const isEvening = lighting === "evening";
+    const isLow = quality === "low";
+    const uniforms = material.uniforms;
+    uniforms.uTime.value = reducedMotion ? 0 : clock.elapsedTime;
+    uniforms.uEvening.value = MathUtils.damp(
+      uniforms.uEvening.value,
+      isEvening ? 1 : 0,
+      5,
+      delta,
+    );
+    uniforms.uIntensity.value = MathUtils.damp(
+      uniforms.uIntensity.value,
+      isEvening ? 0.52 : 0.36,
+      5,
+      delta,
+    );
+    uniforms.uLowQuality.value = isLow ? 1 : 0;
+  });
+
+  if (rendererBackend === "webgpu") {
+    return (
+      <group name="plaza-beacon-aura" ref={skipRaycast}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.097, 0]}>
+          <ringGeometry args={[1.62, 2.78, 48]} />
+          <meshBasicMaterial
+            color="#d9ba71"
+            transparent
+            opacity={0.22}
+            depthWrite={false}
+            side={DoubleSide}
+          />
+        </mesh>
+      </group>
+    );
+  }
+
+  return (
+    <group name="plaza-beacon-aura" ref={skipRaycast}>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0.097, 0]}
+        renderOrder={1}
+        material={material}
+      >
+        <ringGeometry args={[1.62, 2.78, 64]} />
+      </mesh>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 3.04, 0]}
+        renderOrder={1}
+        material={material}
+      >
+        <ringGeometry args={[0.55, 0.94, 48]} />
+      </mesh>
+    </group>
+  );
+}
+
 /** Grand central plaza (r = 4.2m): stepped stone terrace, compass arcs, planter (r = 1.6m), tall monument (~3.4m). */
 function Plaza({
   plazaMaps,
@@ -585,6 +671,7 @@ function Plaza({
           />
         </mesh>
       ))}
+      <PlazaBeaconAura />
       {/* Central planter (r = 1.6m) matching single CylinderCollider args={[0.3, 1.55]} */}
       <mesh position={[0, 0.19, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[1.6, 1.66, 0.28, 36]} />

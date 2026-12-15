@@ -1482,12 +1482,26 @@ figcaption {
   }
   .toolbar-controls {
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .camera-mode {
-    padding: 5px 10px;
+    padding: 5px 9px;
+    flex: 1.55 1 132px;
+    min-width: 0;
+  }
+  .camera-mode.lighting-mode,
+  .camera-mode.quality-mode {
+    flex: 0.95 1 86px;
+  }
+  .camera-mode select {
+    width: 100%;
+    font-size: 12px;
+  }
+  .toolbar-controls .debug-toggle {
+    flex: 1 1 calc(50% - 4px);
+    text-align: center;
   }
   .camera-help {
     max-width: 100%;
@@ -1585,6 +1599,42 @@ figcaption {
     left: 16px;
     right: 16px;
     bottom: 10px;
+    gap: 8px;
+  }
+  .scene-toolbar .toolbar-controls {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .scene-toolbar .camera-mode {
+    padding: 4px 8px;
+    font-size: 9px;
+  }
+  .scene-toolbar .camera-mode select {
+    min-height: 22px;
+    font-size: 11px;
+  }
+  .scene-toolbar .camera-help summary {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 11px;
+    gap: 6px;
+  }
+  .scene-toolbar .tour {
+    flex: 0 1 auto;
+    margin: 0;
+  }
+  .scene-toolbar .tour-start {
+    min-height: 36px;
+    padding: 6px 10px 6px 8px;
+    gap: 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .scene-toolbar .tour-start-dot {
+    width: 20px;
+    height: 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2389,9 +2439,5 @@ figcaption {
     top: auto;
     bottom: 240px;
     width: 240px;
-  }
-  .toolbar-controls .debug-toggle {
-    grid-column: auto;
-    justify-self: stretch;
   }
 }

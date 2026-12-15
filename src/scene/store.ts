@@ -6,6 +6,7 @@ import {
   type VirtualControlState,
 } from "./input";
 import type { LightingPreset } from "./lighting";
+import type { RendererBackend, RendererFallbackReason } from "./renderer";
 import type { ZoneId } from "./world";
 
 export type QualityLevel = "high" | "low";
@@ -44,6 +45,9 @@ export interface PortfolioState {
   debugMode: boolean;
   debugPhysics: boolean;
   quality: QualityLevel;
+  rendererBackend: RendererBackend;
+  webgpuAvailable: boolean;
+  rendererFallback: RendererFallbackReason;
   muted: boolean;
   resetVersion: number;
   debugOverrides: DebugEnvironmentOverrides | null;
@@ -60,6 +64,11 @@ export interface PortfolioState {
   setDebugPhysics: (enabled: boolean) => void;
   toggleDebugPhysics: () => void;
   setQuality: (quality: QualityLevel) => void;
+  setRendererStatus: (status: {
+    backend: RendererBackend;
+    webgpuAvailable: boolean;
+    fallbackReason: RendererFallbackReason;
+  }) => void;
   toggleMuted: () => void;
   setMuted: (muted: boolean) => void;
   setDebugOverrides: (overrides: DebugEnvironmentOverrides | null) => void;
@@ -82,6 +91,9 @@ export const usePortfolioStore = create<PortfolioState>()((set, get) => ({
   debugMode: initialDebug,
   debugPhysics: initialDebug,
   quality: "high",
+  rendererBackend: "webgl2",
+  webgpuAvailable: false,
+  rendererFallback: "none",
   muted: true,
   resetVersion: 0,
   debugOverrides: null,
@@ -117,6 +129,12 @@ export const usePortfolioStore = create<PortfolioState>()((set, get) => ({
   toggleDebugPhysics: () =>
     set((state) => ({ debugPhysics: !state.debugPhysics })),
   setQuality: (quality) => set({ quality }),
+  setRendererStatus: ({ backend, webgpuAvailable, fallbackReason }) =>
+    set({
+      rendererBackend: backend,
+      webgpuAvailable,
+      rendererFallback: fallbackReason,
+    }),
   toggleMuted: () => set((state) => ({ muted: !state.muted })),
   setMuted: (muted) => set({ muted }),
   setDebugOverrides: (debugOverrides) => set({ debugOverrides }),

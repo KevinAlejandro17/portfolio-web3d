@@ -8,7 +8,7 @@ import {
   type CSSProperties,
 } from "react";
 import { KeyboardControls, useProgress } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree, type GLProps, type Renderer } from "@react-three/fiber";
 import { PROJECTS, projectHref, projectTitle } from "../content/portfolio";
 import { SceneUnavailable } from "../ui/SceneBoundary";
 import { ZONE_DESTINATIONS } from "../ui/routes";
@@ -21,10 +21,15 @@ import {
 import CameraControls from "./CameraControls";
 import Ground from "./Ground";
 import { KEYBOARD_CONTROLS_MAP } from "./input";
+import {
+  createProgressiveRenderer,
+  detectRendererCapabilities,
+  getInitialCapabilitiesSync,
+} from "./renderer";
 import SceneAssets, { clearFailedModels, preloadModels } from "./SceneAssets";
 import SceneCamera from "./SceneCamera";
 import SceneEnvironment from "./SceneEnvironment";
-import { usePortfolioStore } from "./store";
+import { usePortfolioStore, type QualityLevel } from "./store";
 import { ZONES } from "./world";
 import ZoneLabelProjection from "./ZoneLabelProjection";
 
@@ -34,14 +39,21 @@ const DebugOverlay = lazy(() =>
   import("./DebugTools").then((mod) => ({ default: mod.DebugOverlay })),
 );
 
-function hasWebGL2() {
-  try {
-    const context = document.createElement("canvas").getContext("webgl2");
-    context?.getExtension("WEBGL_lose_context")?.loseContext();
-    return Boolean(context);
-  } catch {
-    return false;
-  }
+function RendererQualitySync({ quality }: { quality: QualityLevel }) {
+  const { gl } = useThree();
+
+  useEffect(() => {
+    const canvas = gl.domElement;
+    canvas.dataset.quality = quality;
+    const pixelRatio =
+      typeof gl.getPixelRatio === "function" ? gl.getPixelRatio() : 1;
+    canvas.dataset.pixelRatio = String(Number(pixelRatio.toFixed(2)));
+    if ("shadowMap" in gl && gl.shadowMap) {
+      canvas.dataset.shadowMap = quality === "low" ? "basic" : "percentage";
+    }
+  }, [gl, quality]);
+
+  return null;
 }
 
 function LoadingStatus({
@@ -104,17 +116,62 @@ export default function PortfolioCanvas() {
   const debugMode = usePortfolioStore((s) => s.debugMode);
   const debugPhysics = usePortfolioStore((s) => s.debugPhysics);
   const quality = usePortfolioStore((s) => s.quality);
+  const rendererBackend = usePortfolioStore((s) => s.rendererBackend);
+  const webgpuAvailable = usePortfolioStore((s) => s.webgpuAvailable);
+  const rendererFallback = usePortfolioStore((s) => s.rendererFallback);
   const muted = usePortfolioStore((s) => s.muted);
   const setHovered = usePortfolioStore((s) => s.setHovered);
   const clearSelection = usePortfolioStore((s) => s.clearSelection);
+  const setRendererStatus = usePortfolioStore((s) => s.setRendererStatus);
 
   const [arrived, setArrived] = useState(false);
   const settle = useCallback(() => setArrived(true), []);
   const labels = useRef<(HTMLAnchorElement | null)[]>([]);
-  const [supported] = useState(hasWebGL2);
+  const [capabilities, setCapabilities] = useState(getInitialCapabilitiesSync);
+  const [capabilitiesChecked, setCapabilitiesChecked] = useState(false);
+  const [forcedWebGL2, setForcedWebGL2] = useState(false);
   const [lost, setLost] = useState(false);
   const [assetStates, setAssetStates] = useState(initialAssetStates);
   const [assetVersion, setAssetVersion] = useState(0);
+
+  const supported = capabilities.webgl2 || (capabilities.preferred === "webgpu" && capabilities.webgpuAvailable);
+
+  useEffect(() => {
+    let active = true;
+    void detectRendererCapabilities().then((detected) => {
+      if (!active) return;
+      setCapabilities(detected);
+      setCapabilitiesChecked(true);
+      if (detected.preferred !== "webgpu") {
+        setRendererStatus({
+          backend: detected.backend ?? "webgl2",
+          webgpuAvailable: detected.webgpuAvailable,
+          fallbackReason: detected.fallbackReason,
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [setRendererStatus]);
+
+  const useAsyncProgressiveRenderer =
+    capabilities.preferred === "webgpu" && !forcedWebGL2;
+
+  const glConfig = useCallback<
+    Extract<GLProps, (defaultProps: never) => Promise<Renderer>>
+  >(
+    (defaults) =>
+      createProgressiveRenderer(defaults.canvas as HTMLCanvasElement, {
+        onResolved: (resolution) => {
+          setRendererStatus(resolution);
+        },
+        onRequireWebGL2Remount: () => {
+          setForcedWebGL2(true);
+        },
+      }),
+    [setRendererStatus],
+  );
 
   const report = useCallback((id: AssetId, state: AssetState) => {
     setAssetStates((current) =>
@@ -149,6 +206,18 @@ export default function PortfolioCanvas() {
     return () => node.removeEventListener("webglcontextlost", onLost, true);
   }, []);
 
+  if (
+    capabilities.preferred === "webgpu" &&
+    !capabilities.webgl2 &&
+    !capabilitiesChecked
+  ) {
+    return (
+      <div className="scene-message" role="status">
+        Comprobando capacidades gráficas…
+      </div>
+    );
+  }
+
   if (!supported || lost)
     return (
       <SceneUnavailable
@@ -165,6 +234,10 @@ export default function PortfolioCanvas() {
       className="canvas-container"
       ref={observeContext}
       data-lighting-preset={preset}
+      data-quality={quality}
+      data-renderer-backend={rendererBackend}
+      data-webgpu-available={String(webgpuAvailable)}
+      data-renderer-fallback={rendererFallback}
       data-active-sensor={nearbyZone ?? "none"}
       data-physics-debug={String(debugPhysics || debugMode)}
       data-debug-mode={String(debugMode)}
@@ -173,13 +246,23 @@ export default function PortfolioCanvas() {
     >
       <KeyboardControls map={KEYBOARD_CONTROLS_MAP}>
         <Canvas
-          shadows="basic"
+          key={forcedWebGL2 ? "webgl2-fallback" : "primary"}
+          shadows={quality === "low" ? "basic" : "percentage"}
           dpr={quality === "low" ? 1 : [1, 1.5]}
-          gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}
+          gl={
+            useAsyncProgressiveRenderer
+              ? glConfig
+              : {
+                  antialias: false,
+                  alpha: false,
+                  powerPreference: "high-performance",
+                }
+          }
           onPointerMissed={(event) => {
             if (event.type === "click") clearSelection();
           }}
         >
+          <RendererQualitySync quality={quality} />
           <SceneCamera />
           <SceneEnvironment assetsReady={assetsReady} />
           <Ground />

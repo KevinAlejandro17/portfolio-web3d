@@ -73,7 +73,12 @@ test("lighting presets load local HDRIs without external CDNs and render dayligh
   await expect(page.locator(".world-labels.is-ready")).toBeVisible();
 
   const container = page.locator(".canvas-container");
+  const canvas = page.locator("canvas");
   await expect(container).toHaveAttribute("data-lighting-preset", "daylight");
+  await expect(container).toHaveAttribute("data-quality", "high");
+  await expect(container).toHaveAttribute("data-renderer-backend", "webgl2");
+  await expect(canvas).toHaveAttribute("data-plaza-shader", "active");
+  await expect(canvas).toHaveAttribute("data-zone-ring-shader", "active");
   expect(requests.some((url) => url.includes("/assets/env/daylight.hdr"))).toBe(
     true,
   );
@@ -101,6 +106,14 @@ test("lighting presets load local HDRIs without external CDNs and render dayligh
 
   await page.getByLabel("Ambiente de luz").selectOption("daylight");
   await expect(container).toHaveAttribute("data-lighting-preset", "daylight");
+  await tour.getByRole("button", { name: /Salir del recorrido/ }).click();
+  await page.getByLabel("Calidad gráfica").selectOption("low");
+  await expect(container).toHaveAttribute("data-quality", "low");
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: "work/scene-low-quality.png" });
+  await page.getByLabel("Calidad gráfica").selectOption("high");
+  await expect(container).toHaveAttribute("data-quality", "high");
+
   expect([...new Set(requests.map((url) => new URL(url).origin))]).toEqual([
     "http://127.0.0.1:4173",
   ]);
