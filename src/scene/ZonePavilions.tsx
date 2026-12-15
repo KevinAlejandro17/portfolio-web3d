@@ -6,7 +6,7 @@ import {
   CHANNELS,
   PROFILE,
   PROJECTS,
-  SKILLS,
+  SKILL_EXHIBITS,
   projectHref,
   projectTitle,
   safeExternalUrl,
@@ -24,10 +24,10 @@ import { prefersReducedMotion } from "./world";
 
 const ABOUT_COLUMNS = [
   {
-    id: "about:perfil",
-    title: "Perfil",
+    id: "about:trabajo",
+    title: "Trabajo",
     position: [-2.35, 0.08, -0.25] as [number, number, number],
-    detail: PROFILE.introduction,
+    detail: PROFILE.work,
   },
   {
     id: "about:enfoque",
@@ -36,11 +36,10 @@ const ABOUT_COLUMNS = [
     detail: PROFILE.approach,
   },
   {
-    id: "about:arquitectura",
-    title: "Arquitectura",
+    id: "about:formacion",
+    title: "Formación",
     position: [2.1, 0.08, 1.65] as [number, number, number],
-    detail:
-      "Recorrido 3D en React Three Fiber acompañado de una lectura HTML directa sin depender de WebGL.",
+    detail: PROFILE.education,
   },
 ] as const;
 
@@ -79,8 +78,8 @@ export function AboutPavilion({
           active={activeProp === "about:atril"}
           onActivate={() => toggle("about:atril")}
           onClose={() => setActiveProp(null)}
-          label="Atril de Kevin Abadia"
-          subtitle="01 · PERFIL VERIFICADO"
+          label={`Atril de ${PROFILE.name}`}
+          subtitle="01 · SOBRE MÍ"
           detailText={PROFILE.introduction}
           ctaLabel="Abrir Sobre mí"
           ctaHref="#sobre-mi"
@@ -108,13 +107,13 @@ export function AboutPavilion({
             <Suspense fallback={null}>
               <Text
                 font={FONT_SDF_BOLD_URL}
-                fontSize={0.11}
+                fontSize={0.08}
                 color="#193b36"
                 maxWidth={0.95}
                 textAlign="center"
                 position={[0, 0.06, 0.085]}
               >
-                {"Kevin Abadia\nDesarrollador Web"}
+                {`${PROFILE.name}\nIngeniero de desarrollo\nde software`}
               </Text>
               <Text
                 font={FONT_SDF_URL}
@@ -168,7 +167,7 @@ export function AboutPavilion({
               <Suspense fallback={null}>
                 <Text
                   font={FONT_SDF_BOLD_URL}
-                  fontSize={0.135}
+                  fontSize={0.115}
                   color="#faf8f1"
                   maxWidth={0.58}
                   textAlign="center"
@@ -435,23 +434,11 @@ export function ProjectsPavilion({
   );
 }
 
-const SKILL_PILLARS = [
-  {
-    id: "skills:web",
-    skill: SKILLS[0],
-    position: [-2.3, 0.08, 1.25] as [number, number, number],
-  },
-  {
-    id: "skills:3d",
-    skill: SKILLS[1],
-    position: [0, 0.08, 2.0] as [number, number, number],
-  },
-  {
-    id: "skills:design",
-    skill: SKILLS[2],
-    position: [2.3, 0.08, 1.25] as [number, number, number],
-  },
-] as const;
+const SKILL_PILLARS = SKILL_EXHIBITS.map((skill, index) => ({
+  id: `skills:${skill.id}`,
+  skill,
+  position: [(index - 1) * 2.3, 0.08, index === 1 ? 2 : 1.25] as [number, number, number],
+}));
 
 function SkillOrbPillar({
   item,
@@ -480,7 +467,7 @@ function SkillOrbPillar({
         onActivate={onSelect}
         onClose={onClose}
         label={item.skill.title}
-        subtitle="03 · HABILIDAD VERIFICADA"
+        subtitle="03 · HABILIDADES"
         detailText={item.skill.description}
         ctaLabel="Ver habilidades"
         ctaHref="#lista/habilidades"
@@ -559,7 +546,7 @@ export function SkillsPavilion({
       <group position={[0, 0.08, -0.75]} scale={1.4}>
         {children}
       </group>
-      {/* 3 floating interactive skill orbs matching SKILLS in portfolio.ts */}
+      {/* Three interactive orbs summarize the skills. */}
       {SKILL_PILLARS.map((item) => (
         <SkillOrbPillar
           key={item.id}
@@ -678,7 +665,7 @@ export function ContactPavilion({
           onClose={() => setActiveProp(null)}
           label="Canales de Kevin"
           subtitle="04 · CANALES DIRECTOS"
-          detailText="GitHub: KevinAlejandro17 (activo) · LinkedIn: pendiente · Correo: pendiente."
+          detailText="Puedes consultar mis repositorios y seguir mi trabajo en GitHub."
           ctaLabel="Abrir GitHub"
           ctaHref={githubUrl}
           external

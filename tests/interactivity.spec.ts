@@ -223,9 +223,11 @@ test("gallery filters survive details, reload and history; profile and skills st
     await expect(
       page.getByRole("button", { name, exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("status")).toHaveText("1 proyecto disponible");
+    await expect(page.getByRole("status")).toHaveText(
+      name === "Experiencias 3D" ? "1 proyecto disponible" : "5 proyectos disponibles",
+    );
   }
-  await page.getByRole("link", { name: "Ver proyecto", exact: true }).click();
+  await page.getByRole("link", { name: "Ver proyecto Portafolio espacial" }).click();
   await page
     .getByRole("link", { name: "Volver a proyectos", exact: true })
     .click();
@@ -309,9 +311,7 @@ test("contact validation and demonstration never send; professional links and pe
     "href",
     "https://github.com/KevinAlejandro17",
   );
-  await expect(page.locator(".contact-channels")).toContainText(
-    "LinkedIn: pendiente",
-  );
+  await expect(page.locator(".contact-channels")).not.toContainText("pendiente");
 });
 
 test("contact loading, duplicate prevention, rejected response and accepted response use server evidence", async ({
@@ -372,9 +372,10 @@ test("incomplete data is readable and contact boundaries are validated", () => {
     createElement(ProjectDetail, { project: incomplete }),
   );
   expect(card).toContain("Proyecto sin título");
-  expect(card).toContain("Tecnologías pendientes.");
+  expect(card).toContain("Información pendiente.");
+  expect(card).not.toContain("Tecnologías pendientes.");
   expect(detail).toContain("Información pendiente.");
-  expect(detail).toContain("Ver repositorio");
+  expect(detail).not.toContain("Ver repositorio");
   expect(detail).not.toContain('href="undefined"');
   expect(projectTitle()).toBe("Proyecto sin título");
   expect(textOrPending("  ")).toBe("Información pendiente.");

@@ -5,6 +5,7 @@ import {
   PROFILE,
   PROJECTS,
   SKILLS,
+  WORK_STYLE,
   projectHref,
   projectTitle,
   safeExternalUrl,
@@ -31,46 +32,73 @@ export function ExternalLink({
 export function Profile() {
   return (
     <div className="profile-block">
-      <p>{PROFILE.introduction}</p>
-      <p>{PROFILE.approach}</p>
+      <p className="profile-intro">{PROFILE.introduction}</p>
+      <dl className="profile-details">
+        <div>
+          <dt>A qué me dedico</dt>
+          <dd>
+            <p>{PROFILE.work}</p>
+            <p>{PROFILE.responsibilities}</p>
+          </dd>
+        </div>
+        <div>
+          <dt>Cómo trabajo</dt>
+          <dd>{PROFILE.approach}</dd>
+        </div>
+        <div>
+          <dt>Formación</dt>
+          <dd>
+            {PROFILE.education} {PROFILE.thesis}
+          </dd>
+        </div>
+        <div>
+          <dt>Mis próximos pasos</dt>
+          <dd>{PROFILE.goals}</dd>
+        </div>
+        <div>
+          <dt>En mi tiempo libre</dt>
+          <dd>{PROFILE.interests}</dd>
+        </div>
+      </dl>
       <div className="profile-actions">
         <a className="button-link" href="#galeria">
           Conocer mi trabajo
         </a>
-        <button className="button-secondary" disabled>
-          CV pendiente
-        </button>
       </div>
     </div>
   );
 }
 export function Skills() {
   return (
-    <dl className="skills-list">
-      {SKILLS.map((skill) => (
-        <div className="skill-item" key={skill.title}>
-          <dt>{skill.title}</dt>
-          <dd>{textOrPending(skill.description)}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <p className="section-note">{WORK_STYLE}</p>
+      <dl className="skills-list">
+        {SKILLS.map((skill) => (
+          <div className="skill-item" key={skill.title}>
+            <dt>{skill.title}</dt>
+            <dd>{skill.description}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }
 export function ProjectCard({ project }: { project: Project }) {
   return (
     <article className="project-card">
-      <p className="eyebrow">
-        {project.categories.includes("3d") ? "EXPERIENCIA 3D" : "INTERFAZ WEB"}
-      </p>
+      {project.kind && <p className="eyebrow">{project.kind}</p>}
       <h2>{projectTitle(project)}</h2>
       <p className="card-desc">{textOrPending(project.description)}</p>
       <Technologies project={project} />
       <div className="card-actions">
-        <a className="card-link" href={projectHref(project.id)}>
+        <a className="card-link" href={projectHref(project.id)}
+          aria-label={`Ver proyecto ${projectTitle(project)}`}>
           Ver proyecto <Icon />
         </a>
+        {project.website && (
+          <ExternalLink url={project.website}>Visitar sitio</ExternalLink>
+        )}
       </div>
-      <p className="content-note">{textOrPending(project.result)}</p>
     </article>
   );
 }
@@ -81,8 +109,28 @@ export function Technologies({ project }: { project: Project }) {
         <li key={tech}>{tech}</li>
       ))}
     </ul>
-  ) : (
-    <p aria-label="Tecnologías">Tecnologías pendientes.</p>
+  ) : null;
+}
+export function ProjectPreview({ project }: { project: Project }) {
+  const { preview } = project;
+  if (!preview) return null;
+  return (
+    <a className="project-preview" href={preview.src} target="_blank" rel="noopener noreferrer">
+      <img {...preview} loading="lazy" />
+      <span>Ampliar imagen en otra pestaña <Icon /></span>
+    </a>
+  );
+}
+export function ProjectLinks({ project }: { project: Project }) {
+  return (
+    <>
+      {project.website && (
+        <p><ExternalLink url={project.website}>Visitar sitio</ExternalLink></p>
+      )}
+      {project.repository && (
+        <p><ExternalLink url={project.repository}>Ver repositorio</ExternalLink></p>
+      )}
+    </>
   );
 }
 export function Projects() {
@@ -99,28 +147,30 @@ export function ProjectDetail({ project }: { project: Project }) {
     <div className="detail-layout">
       <div className="detail-main">
         <p className="detail-lead">{textOrPending(project.description)}</p>
+        <ProjectPreview project={project} />
         {[
           ["El contexto", project.context],
           ["Participación", project.contribution],
+          ["Funcionalidades", project.features],
           ["Las decisiones", project.decisions],
-          ["Estado del proyecto", project.result],
-        ].map(([title, text]) => (
+          ["Resultado", project.result],
+        ].map(([title, text]) => text && (
           <section className="detail-block" key={title}>
             <h2>{title}</h2>
-            <p>{textOrPending(text)}</p>
+            <p>{text}</p>
           </section>
         ))}
       </div>
       <aside className="detail-meta">
-        <h2>Tecnologías</h2>
-        <Technologies project={project} />
+        {project.kind && <p className="eyebrow">{project.kind}</p>}
+        {!!project.technologies?.length && (
+          <>
+            <h2>Tecnologías</h2>
+            <Technologies project={project} />
+          </>
+        )}
         <div className="detail-links">
-          <p>
-            <ExternalLink url={project.repository}>Ver repositorio</ExternalLink>
-          </p>
-          <p>
-            <ExternalLink url={project.demo}>Ver demo</ExternalLink>
-          </p>
+          <ProjectLinks project={project} />
           <a className="button-link" href="#contacto">
             Conversar sobre este proyecto
           </a>
@@ -148,8 +198,8 @@ export function Contact() {
   return (
     <div className="contact-layout">
       <div className="contact-info">
-        <h2>Canales directos</h2>
-        <p>Puedes consultar mi trabajo y conectar desde mi perfil de GitHub.</p>
+        <h2>Mi perfil en GitHub</h2>
+        <p>Explora mis repositorios y sigue los proyectos en los que trabajo.</p>
         <ContactChannels />
       </div>
       <ContactForm />

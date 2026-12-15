@@ -17,10 +17,9 @@ import { PROJECTS, projectTitle } from "../content/portfolio";
 const titles: Partial<Record<View, string>> = {
   mapa: "Un mundo con cuatro paradas.",
   galeria: "Ideas puestas en práctica.",
-  "sobre-mi": "Soy Kevin. Este es mi espacio.",
+  "sobre-mi": "Sobre mí",
   lista: "Todo el portafolio, a tu ritmo.",
   contacto: "Toda idea empieza conversando.",
-  detalle: "Portafolio espacial",
 };
 /** HTML destinations stay mounted independently of the renderer and its errors. */
 export default function ContentViews({
@@ -32,6 +31,9 @@ export default function ContentViews({
 }) {
   const main = useRef<HTMLElement>(null);
   const project = PROJECTS.find((item) => item.id === section);
+  const heading = view === "detalle"
+    ? (project ? projectTitle(project) : "Proyecto no encontrado")
+    : titles[view] || "Portafolio";
   useEffect(() => {
     const target =
       view === "lista" &&
@@ -42,8 +44,8 @@ export default function ContentViews({
     if (view === "lista" && section && target)
       target.scrollIntoView({ block: "start" });
     else window.scrollTo(0, 0);
-    document.title = `${titles[view] || "Portafolio"} · Kevin Abadia`;
-  }, [view, section]);
+    document.title = `${heading} · Kevin Abadia`;
+  }, [view, section, heading]);
   return (
     <main className="content-page" ref={main}>
       <header className="site-header">
@@ -57,24 +59,14 @@ export default function ContentViews({
           Volver al mundo
         </a>
       </div>
-      <h1 tabIndex={-1}>
-        {view === "detalle"
-          ? project
-            ? projectTitle(project)
-            : "Proyecto no encontrado"
-          : titles[view]}
-      </h1>
+      <h1 tabIndex={-1}>{heading}</h1>
       {view === "sobre-mi" && (
         <>
           <section aria-label="Perfil de Kevin Abadia">
             <Profile />
           </section>
           <section aria-label="Habilidades del portafolio">
-            <h2>Habilidades en este proyecto</h2>
-            <p className="section-note">
-              Estas tecnologías están verificadas en el repositorio; no
-              representan niveles de dominio ni experiencia laboral acreditada.
-            </p>
+            <h2>Habilidades</h2>
             <Skills />
           </section>
         </>

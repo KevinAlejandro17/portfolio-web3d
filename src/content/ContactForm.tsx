@@ -80,10 +80,7 @@ export default function ContactForm() {
       aria-label="Formulario de contacto"
       aria-busy={sending}
     >
-      <p>
-        Envío real pendiente de configurar: faltan proveedor, remitente y
-        destinatario confirmados. La demostración solo comprueba la validación.
-      </p>
+      <p>El envío aún no está habilitado. Puedes probar la validación del formulario sin enviar un mensaje.</p>
       {(["name", "email", "message"] as const).map((field) => (
         <div key={field}>
           <label htmlFor={`${id}-${field}`}>

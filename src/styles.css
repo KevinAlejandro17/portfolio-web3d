@@ -724,8 +724,37 @@ figcaption {
   border-top: 1px solid var(--line);
   scroll-margin-top: 24px;
 }
-.profile-block p {
-  margin: 0 0 16px;
+.profile-block .profile-intro {
+  max-width: 62ch;
+  margin: 0 0 28px;
+  font: clamp(21px, 2.2vw, 28px)/1.4 var(--font-serif);
+}
+.profile-details {
+  margin: 0;
+}
+.profile-details > div {
+  display: grid;
+  grid-template-columns: 1fr 3fr;
+  gap: 8px 24px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.profile-details dt {
+  font-size: 18px;
+  font-weight: 600;
+}
+.profile-details dd,
+.profile-details p {
+  max-width: 72ch;
+  margin: 0;
+}
+.profile-details p + p {
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .profile-details > div {
+    grid-template-columns: 1fr;
+  }
 }
 .profile-actions {
   display: flex;
@@ -836,8 +865,10 @@ figcaption {
   transform: translateY(-2px);
   border-color: var(--line-strong);
 }
-.project-card .eyebrow {
+.project-card .eyebrow,
+.detail-meta .eyebrow {
   margin: 0;
+  text-transform: uppercase;
 }
 .project-card h2 {
   margin: 0;
@@ -866,7 +897,15 @@ figcaption {
   color: var(--ink);
 }
 .card-actions {
-  margin-top: 4px;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.card-actions .external-link {
+  font-size: 13px;
+  color: var(--muted);
 }
 .card-link {
   display: inline-flex;
@@ -885,6 +924,29 @@ figcaption {
 }
 .detail-top-nav {
   margin-bottom: 16px;
+}
+.project-preview {
+  display: block;
+  margin: 16px 0;
+  color: var(--ink);
+  text-underline-offset: 4px;
+}
+.project-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.project-preview span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  font-size: 13px;
+}
+.detail-main {
+  min-width: 0;
 }
 .detail-layout {
   display: grid;

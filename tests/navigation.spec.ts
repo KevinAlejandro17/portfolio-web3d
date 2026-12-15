@@ -17,7 +17,7 @@ test("direct HTML entry, sections and browser history work without loading the r
     .getByRole("link", { name: "Proyectos" })
     .click();
   await expect(page.locator("#proyectos > h2")).toBeFocused();
-  await page.getByRole("link", { name: "Ver proyecto", exact: true }).click();
+  await page.getByRole("link", { name: "Ver proyecto Portafolio espacial" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Portafolio espacial",
   );
@@ -32,6 +32,39 @@ test("direct HTML entry, sections and browser history work without loading the r
   );
 });
 
+test("public projects link to their sites and the degree project stays private", async ({ page }) => {
+  await page.goto("/#galeria");
+  await expect(page.locator(".project-card")).toHaveCount(5);
+  for (const [title, url] of [
+    ["Pizzería Verona", "https://pizzeriaverona.com.co/"],
+    ["Bloomy", "https://bloomybeauty.com.co/"],
+    ["Logística Águila", "https://logisticaaguila.com.co/"],
+  ]) {
+    await page.getByRole("link", { name: "Ver proyecto " + title }).click();
+    await expect(page).toHaveTitle(title + " · Kevin Abadia");
+    await expect(page.getByRole("link", { name: /Visitar sitio/ })).toHaveAttribute("href", url);
+    await expect(page.locator(".detail-layout")).not.toContainText("pendiente");
+    await expect(page.getByRole("heading", { name: "Participación" })).toBeVisible();
+    if (title === "Logística Águila") {
+      await expect(page.locator(".detail-main")).toContainText("Desarrollé el sitio completo");
+    }
+    if (title === "Pizzería Verona") {
+      const photo = page.getByRole("img", { name: /registro de productos/ });
+      await photo.scrollIntoViewIfNeeded();
+      await expect(photo).toHaveJSProperty("naturalWidth", 1340);
+      await expect(photo).toHaveJSProperty("naturalHeight", 850);
+      await expect(page.getByRole("link", { name: /Ampliar imagen/ })).toHaveAttribute(
+        "href", "/assets/media/verona-formulario.png",
+      );
+    }
+    await page.getByRole("link", { name: "Volver a proyectos" }).click();
+  }
+  await page.getByRole("link", { name: /Ver proyecto Gestión curricular/ }).click();
+  await expect(page.locator(".detail-layout")).toContainText("Universidad del Valle");
+  await expect(page.locator('.detail-layout a:not([href^="#"])')).toHaveCount(0);
+  await expect(page.locator(".detail-layout img")).toHaveCount(0);
+});
+
 test("welcome actions and each map destination remain in the same document", async ({
   page,
 }) => {
@@ -44,7 +77,7 @@ test("welcome actions and each map destination remain in the same document", asy
     "Ideas puestas en práctica.",
   );
   for (const [zone, route, heading] of [
-    ["Sobre mí", "sobre-mi", "Soy Kevin. Este es mi espacio."],
+    ["Sobre mí", "sobre-mi", "Sobre mí"],
     ["Proyectos", "galeria", "Ideas puestas en práctica."],
     ["Habilidades", "lista/habilidades", "Todo el portafolio, a tu ritmo."],
     ["Contacto", "contacto", "Toda idea empieza conversando."],
