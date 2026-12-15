@@ -40,7 +40,7 @@ export const ZONES: readonly Zone[] = [
     number: "04",
     label: "Contacto",
     color: "#d9ba71",
-    tagline: "Escríbeme y conversemos sobre tu próxima idea.",
+    tagline: "Consulta mi correo y mis perfiles profesionales.",
     position: [11.5, 0, 8.2],
   },
 ];

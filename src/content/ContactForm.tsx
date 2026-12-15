@@ -1,6 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import {
-  sendContact,
   validateContact,
   type ContactData,
   type ContactErrors,
@@ -15,12 +14,7 @@ export default function ContactForm() {
   });
   const [errors, setErrors] = useState<ContactErrors>({});
   const [status, setStatus] = useState("");
-  const [sending, setSending] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const pending = useRef(false);
-  const abort = useRef<AbortController | null>(null);
-  const attempt = useRef({ payload: "", key: "" });
-  useEffect(() => () => abort.current?.abort(), []);
   function validate() {
     const next = validateContact(data);
     setErrors(next);
@@ -32,43 +26,10 @@ export default function ContactForm() {
     }
     return true;
   }
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending.current || !validate()) return;
-    pending.current = true;
-    setSending(true);
-    setStatus("Enviando mensaje…");
-    const clean = {
-      name: data.name.trim(),
-      email: data.email.trim(),
-      message: data.message.trim(),
-    };
-    const payload = JSON.stringify(clean);
-    if (attempt.current.payload !== payload)
-      attempt.current = { payload, key: crypto.randomUUID() };
-    const controller = new AbortController();
-    abort.current = controller;
-    const timeout = window.setTimeout(() => controller.abort(), 15000);
-    try {
-      await sendContact(clean, attempt.current.key, controller.signal);
-      setStatus(
-        "El servicio aceptó tu mensaje. La entrega al destinatario aún no está verificada.",
-      );
-    } catch (error) {
-      if (controller.signal.aborted)
-        setStatus(
-          "El envío se interrumpió. No se ha confirmado la aceptación. Puedes reintentar.",
-        );
-      else
-        setStatus(
-          error instanceof Error
-            ? error.message
-            : "No se pudo confirmar el envío.",
-        );
-    } finally {
-      clearTimeout(timeout);
-      pending.current = false;
-      setSending(false);
+    if (validate()) {
+      setStatus("Demostración validada. No se ha enviado ningún mensaje.");
     }
   }
   return (
@@ -78,9 +39,8 @@ export default function ContactForm() {
       onSubmit={submit}
       noValidate
       aria-label="Formulario de contacto"
-      aria-busy={sending}
     >
-      <p>El envío aún no está habilitado. Puedes probar la validación del formulario sin enviar un mensaje.</p>
+      <p>Este formulario es de demostración. Puedes comprobar la validación de los campos.</p>
       {(["name", "email", "message"] as const).map((field) => (
         <div key={field}>
           <label htmlFor={`${id}-${field}`}>
@@ -101,7 +61,6 @@ export default function ContactForm() {
               required
               minLength={10}
               maxLength={4000}
-              disabled={sending}
               aria-invalid={!!errors[field]}
               aria-describedby={
                 errors[field] ? `${id}-${field}-error` : undefined
@@ -118,7 +77,6 @@ export default function ContactForm() {
               onChange={(e) => setData({ ...data, [field]: e.target.value })}
               required
               maxLength={field === "email" ? 254 : 80}
-              disabled={sending}
               aria-invalid={!!errors[field]}
               aria-describedby={
                 errors[field] ? `${id}-${field}-error` : undefined
@@ -133,21 +91,7 @@ export default function ContactForm() {
         </div>
       ))}
       <div className="form-actions">
-        <button type="submit" disabled={sending}>
-          {sending ? "Enviando…" : "Enviar mensaje"}
-        </button>
-        <button
-          type="button"
-          disabled={sending}
-          onClick={() => {
-            if (validate())
-              setStatus(
-                "Demostración validada. No se ha enviado ningún mensaje.",
-              );
-          }}
-        >
-          Probar validación (sin enviar)
-        </button>
+        <button type="submit">Probar validación (sin enviar)</button>
       </div>
       <p role="status" aria-live="polite">
         {status}

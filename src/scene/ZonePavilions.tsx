@@ -3,7 +3,6 @@ import { Float, Image, Svg, Text, useTexture, useVideoTexture } from "@react-thr
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Group } from "three";
 import {
-  CHANNELS,
   PROFILE,
   PROJECTS,
   SKILL_EXHIBITS,
@@ -586,8 +585,6 @@ export function ContactPavilion({
     }
   });
 
-  const githubUrl = safeExternalUrl(CHANNELS[0]?.url);
-
   return (
     <group name="pavilion-contact">
       {/* Enlarged contact pavilion GLB */}
@@ -606,8 +603,8 @@ export function ContactPavilion({
           }
           onClose={() => setActiveProp(null)}
           label="Buzón de contacto"
-          subtitle="04 · ESCRIBIR A KEVIN"
-          detailText="Consulta los canales verificados o prueba el formulario accesible en la vista de Contacto."
+          subtitle="04 · FORMULARIO"
+          detailText="Prueba el formulario de contacto en modo de demostración."
           ctaLabel="Ir a Contacto"
           ctaHref="#contacto"
           color="#d9ba71"
@@ -665,10 +662,9 @@ export function ContactPavilion({
           onClose={() => setActiveProp(null)}
           label="Canales de Kevin"
           subtitle="04 · CANALES DIRECTOS"
-          detailText="Puedes consultar mis repositorios y seguir mi trabajo en GitHub."
-          ctaLabel="Abrir GitHub"
-          ctaHref={githubUrl}
-          external
+          detailText="Consulta mi correo, LinkedIn y GitHub."
+          ctaLabel="Ver canales de contacto"
+          ctaHref="#contacto"
           color="#d9ba71"
           ringRadius={0.88}
           htmlPosition={[0, 2.85, 0]}
@@ -698,11 +694,11 @@ export function ContactPavilion({
                 color="#faf8f1"
                 position={[0, 0, 0.055]}
               >
-                GitHub · KevinAlejandro17
+                GitHub
               </Text>
             </Suspense>
           </group>
-          {/* Blade 2: LinkedIn pending */}
+          {/* Blade 2: LinkedIn */}
           <group position={[-0.08, 1.7, 0.08]} rotation={[0, 0.36, 0]}>
             <mesh>
               <boxGeometry args={[1.45, 0.28, 0.09]} />
@@ -715,11 +711,11 @@ export function ContactPavilion({
                 color="#465a4f"
                 position={[0, 0, 0.055]}
               >
-                LinkedIn · pendiente
+                LinkedIn
               </Text>
             </Suspense>
           </group>
-          {/* Blade 3: Correo pending */}
+          {/* Blade 3: Correo */}
           <group position={[0.06, 1.16, 0.08]} rotation={[0, 0.18, 0]}>
             <mesh>
               <boxGeometry args={[1.45, 0.28, 0.09]} />
@@ -732,7 +728,7 @@ export function ContactPavilion({
                 color="#465a4f"
                 position={[0, 0, 0.055]}
               >
-                Correo · pendiente
+                Correo
               </Text>
             </Suspense>
           </group>

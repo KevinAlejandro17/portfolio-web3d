@@ -19,7 +19,7 @@ const titles: Partial<Record<View, string>> = {
   galeria: "Ideas puestas en práctica.",
   "sobre-mi": "Sobre mí",
   lista: "Todo el portafolio, a tu ritmo.",
-  contacto: "Toda idea empieza conversando.",
+  contacto: "Contacto",
 };
 /** HTML destinations stay mounted independently of the renderer and its errors. */
 export default function ContentViews({

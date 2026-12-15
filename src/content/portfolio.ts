@@ -204,7 +204,11 @@ export const SKILL_EXHIBITS = [
 ] as const;
 export const CHANNELS = [
   { label: "GitHub", url: "https://github.com/KevinAlejandro17" },
-];
+  { label: "LinkedIn", url: "https://www.linkedin.com/in/kevin-alejandro-abadia" },
+] as const;
+export const CONTACT_EMAIL = "kevin.abadia@correounivalle.edu.co";
+export const CONTACT_AVAILABILITY =
+  "Actualmente no estoy disponible para ofertas laborales, proyectos freelance ni colaboraciones.";
 export const projectTitle = (project?: Project) =>
   project?.title?.trim() || "Proyecto sin título";
 export const textOrPending = (text?: string) =>

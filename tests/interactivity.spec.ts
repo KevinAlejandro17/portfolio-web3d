@@ -262,7 +262,7 @@ async function fill(page: Page) {
     .fill("Mensaje de prueba sin entrega real.");
 }
 
-test("contact validation and demonstration never send; professional links and pending channels are explicit", async ({
+test("contact validation and demonstration never send; professional contact channels are available", async ({
   page,
 }) => {
   let sends = 0;
@@ -272,7 +272,7 @@ test("contact validation and demonstration never send; professional links and pe
   });
   await page.goto("/#contacto");
   await page
-    .getByRole("button", { name: "Enviar mensaje", exact: true })
+    .getByRole("button", { name: "Probar validación (sin enviar)", exact: true })
     .click();
   await expect(page.getByLabel("Nombre", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Nombre", { exact: true })).toHaveAttribute(
@@ -282,7 +282,7 @@ test("contact validation and demonstration never send; professional links and pe
   await fill(page);
   await page.getByLabel("Correo electrónico", { exact: true }).fill("invalid");
   await page
-    .getByRole("button", { name: "Enviar mensaje", exact: true })
+    .getByRole("button", { name: "Probar validación (sin enviar)", exact: true })
     .click();
   await expect(
     page.getByLabel("Correo electrónico", { exact: true }),
@@ -298,69 +298,18 @@ test("contact validation and demonstration never send; professional links and pe
     "Demostración validada. No se ha enviado ningún mensaje.",
   );
   expect(sends).toBe(0);
-  await page
-    .getByRole("button", { name: "Enviar mensaje", exact: true })
-    .click();
-  await expect(page.getByRole("status")).toContainText(
-    "pendiente de configurar",
-  );
-  expect(sends).toBe(1);
   const github = page.getByRole("link", { name: /Abrir GitHub de Kevin/ });
   await expect(github).toHaveAttribute("target", "_blank");
   await expect(github).toHaveAttribute(
     "href",
     "https://github.com/KevinAlejandro17",
   );
-  await expect(page.locator(".contact-channels")).not.toContainText("pendiente");
-});
-
-test("contact loading, duplicate prevention, rejected response and accepted response use server evidence", async ({
-  page,
-}) => {
-  const keys: string[] = [];
-  let outcome: "failure" | "unconfirmed" | "accepted" = "failure";
-  await page.route("**/api/contact", async (route) => {
-    keys.push(route.request().headers()["idempotency-key"]);
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    await route.fulfill({
-      status: outcome === "failure" ? 502 : 200,
-      json:
-        outcome === "accepted"
-          ? { accepted: true, id: "test-provider-id" }
-          : { accepted: false },
-    });
-  });
-  await page.goto("/#contacto");
-  await fill(page);
-  const send = page.getByRole("button", {
-    name: "Enviar mensaje",
-    exact: true,
-  });
-  await send.click();
-  await expect(page.getByRole("form")).toHaveAttribute("aria-busy", "true");
-  await expect(
-    page.getByRole("button", { name: "Enviando…", exact: true }),
-  ).toBeDisabled();
-  await page.getByRole("form").evaluate((form) => {
-    form.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true }),
-    );
-  });
-  await expect(page.getByRole("status")).toContainText("No se pudo confirmar");
-  expect(keys).toHaveLength(1);
-  outcome = "unconfirmed";
-  await send.click();
-  await expect(page.getByRole("status")).toContainText("No se pudo confirmar");
-  outcome = "accepted";
-  await send.click();
-  await expect(page.getByRole("status")).toContainText(
-    "El servicio aceptó tu mensaje",
+  await expect(page.getByRole("link", { name: /LinkedIn/ })).toHaveAttribute(
+    "href", "https://www.linkedin.com/in/kevin-alejandro-abadia",
   );
-  expect(keys).toHaveLength(3);
-  expect(new Set(keys).size).toBe(1);
-  await expect(page.getByLabel("Mensaje", { exact: true })).toHaveValue(
-    "Mensaje de prueba sin entrega real.",
-  );
+  const email = page.getByRole("link", { name: "kevin.abadia@correounivalle.edu.co" });
+  await expect(email).toHaveAttribute("href", "mailto:kevin.abadia@correounivalle.edu.co");
+  await expect(page.getByText(/Actualmente no estoy disponible/)).toBeVisible();
 });
 
 test("incomplete data is readable and contact boundaries are validated", () => {

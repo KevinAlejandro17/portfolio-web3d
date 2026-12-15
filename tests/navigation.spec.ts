@@ -80,7 +80,7 @@ test("welcome actions and each map destination remain in the same document", asy
     ["Sobre mí", "sobre-mi", "Sobre mí"],
     ["Proyectos", "galeria", "Ideas puestas en práctica."],
     ["Habilidades", "lista/habilidades", "Todo el portafolio, a tu ritmo."],
-    ["Contacto", "contacto", "Toda idea empieza conversando."],
+    ["Contacto", "contacto", "Contacto"],
   ]) {
     await page.evaluate(() => {
       location.hash = "#mapa";

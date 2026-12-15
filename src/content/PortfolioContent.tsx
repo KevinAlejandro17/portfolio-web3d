@@ -2,6 +2,8 @@ import ContactForm from "./ContactForm";
 import Icon from "../ui/Icon";
 import {
   CHANNELS,
+  CONTACT_AVAILABILITY,
+  CONTACT_EMAIL,
   PROFILE,
   PROJECTS,
   SKILLS,
@@ -172,7 +174,7 @@ export function ProjectDetail({ project }: { project: Project }) {
         <div className="detail-links">
           <ProjectLinks project={project} />
           <a className="button-link" href="#contacto">
-            Conversar sobre este proyecto
+            Ver datos de contacto
           </a>
         </div>
       </aside>
@@ -181,25 +183,32 @@ export function ProjectDetail({ project }: { project: Project }) {
 }
 export function ContactChannels() {
   return (
-    <ul className="contact-channels">
-      {CHANNELS.map((channel) => (
-        <li key={channel.label}>
-          <ExternalLink url={channel.url}>
-            {channel.label === "GitHub"
-              ? "Abrir GitHub de Kevin Abadia"
-              : channel.label}
-          </ExternalLink>
+    <>
+      <ul className="contact-channels">
+        <li>
+          <a className="external-link" href={`mailto:${CONTACT_EMAIL}`}>
+            {CONTACT_EMAIL}
+          </a>
         </li>
-      ))}
-    </ul>
+        {CHANNELS.map((channel) => (
+          <li key={channel.label}>
+            <ExternalLink url={channel.url}>
+              {channel.label === "GitHub"
+                ? "Abrir GitHub de Kevin Abadia"
+                : channel.label}
+            </ExternalLink>
+          </li>
+        ))}
+      </ul>
+      <p>{CONTACT_AVAILABILITY}</p>
+    </>
   );
 }
 export function Contact() {
   return (
     <div className="contact-layout">
       <div className="contact-info">
-        <h2>Mi perfil en GitHub</h2>
-        <p>Explora mis repositorios y sigue los proyectos en los que trabajo.</p>
+        <h2>Correo y perfiles profesionales</h2>
         <ContactChannels />
       </div>
       <ContactForm />
