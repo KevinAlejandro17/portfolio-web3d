@@ -1,59 +1,31 @@
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
-import Welcome from "./ui/Welcome";
-import SceneOverlay from "./ui/SceneOverlay";
-import SceneBoundary from "./ui/SceneBoundary";
+import { lazy, Suspense, useEffect } from "react";
+import { usePortfolioStore } from "./scene/store";
 import ContentViews from "./ui/ContentViews";
 import { navigate, useRoute } from "./ui/routes";
-import type { ZoneId } from "./scene/world";
-
-import {
-  createVirtualControlState,
-  type CameraMode,
-} from "./scene/input";
-import type { LightingPreset } from "./scene/lighting";
+import SceneBoundary from "./ui/SceneBoundary";
+import SceneOverlay from "./ui/SceneOverlay";
+import Welcome from "./ui/Welcome";
 
 const PortfolioCanvas = lazy(() => import("./scene/PortfolioCanvas"));
 
 export default function App() {
   const { view, section } = useRoute();
-  const [mode, setMode] = useState<CameraMode>("orbit");
-  const [lighting, setLighting] = useState<LightingPreset>("daylight");
-  const [resetVersion, setResetVersion] = useState(0);
-  const [focus, setFocus] = useState<ZoneId | null>(null);
-  const [nearbyZone, setNearbyZone] = useState<ZoneId | null>(null);
-  const [debugPhysics, setDebugPhysics] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("debug") === "1",
-  );
-  const virtualInputRef = useRef(createVirtualControlState());
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
 
-  // A fresh visit to the world always starts from the overview.
-  if (view !== "exploracion" && (focus || nearbyZone)) {
-    if (focus) setFocus(null);
-    if (nearbyZone) setNearbyZone(null);
-  }
-
-  const handleModeChange = useCallback((nextMode: CameraMode) => {
-    setMode(nextMode);
-    setFocus(null);
-    setNearbyZone(null);
-  }, []);
-
-  const handleZoneEnter = useCallback((zone: ZoneId) => {
-    if (modeRef.current !== "third-person") return;
-    setNearbyZone(zone);
-    setFocus(zone);
-  }, []);
-
-  const handleZoneExit = useCallback((zone: ZoneId) => {
-    setNearbyZone((current) => (current === zone ? null : current));
-    if (modeRef.current === "third-person") {
-      setFocus((current) => (current === zone ? null : current));
+  // A fresh visit to the world always starts from the overview without an active stop or card.
+  useEffect(() => {
+    if (view !== "exploracion") {
+      const state = usePortfolioStore.getState();
+      if (state.focus || state.nearbyZone || state.activeProp || state.hovered) {
+        usePortfolioStore.setState({
+          focus: null,
+          nearbyZone: null,
+          activeProp: null,
+          hovered: null,
+          avatarAnimation: "Idle",
+        });
+      }
     }
-  }, []);
+  }, [view]);
 
   if (view === "bienvenida")
     return <Welcome onExplore={() => navigate("#exploracion")} />;
@@ -69,38 +41,10 @@ export default function App() {
             </div>
           }
         >
-          <PortfolioCanvas
-            resetVersion={resetVersion}
-            mode={mode}
-            preset={lighting}
-            focus={focus}
-            onFocus={setFocus}
-            debugPhysics={debugPhysics}
-            nearbyZone={nearbyZone}
-            virtualInputRef={virtualInputRef}
-            onZoneEnter={handleZoneEnter}
-            onZoneExit={handleZoneExit}
-          />
+          <PortfolioCanvas />
         </Suspense>
       </SceneBoundary>
-      <SceneOverlay
-        mode={mode}
-        onModeChange={handleModeChange}
-        lighting={lighting}
-        onLightingChange={setLighting}
-        onBack={() => navigate("#bienvenida")}
-        focus={focus}
-        onFocus={setFocus}
-        nearbyZone={nearbyZone}
-        debugPhysics={debugPhysics}
-        onToggleDebugPhysics={() => setDebugPhysics((v) => !v)}
-        virtualInputRef={virtualInputRef}
-        onReset={() => {
-          setFocus(null);
-          setNearbyZone(null);
-          setResetVersion((value) => value + 1);
-        }}
-      />
+      <SceneOverlay onBack={() => navigate("#bienvenida")} />
     </main>
   );
 }

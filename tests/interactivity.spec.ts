@@ -630,3 +630,156 @@ test("mobile third-person virtual joystick and Sprint/Jump buttons drive the ava
     .poll(async () => (await position(page))[1])
     .toBeGreaterThan(start[1] + 0.35);
 });
+
+test("onPointerMissed clears focus and prop cards, onContextMenu focuses or resets, and onDoubleClick opens zone destination", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  const errors: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  await ready(page);
+  await expect(page.locator(".world-labels.is-ready")).toBeVisible();
+
+  const view = page.viewportSize()!;
+  const c = new PerspectiveCamera(40, view.width / view.height, 0.1, 320);
+  c.position.set(...INITIAL_CAMERA);
+  c.lookAt(...CAMERA_TARGET);
+  c.updateMatrixWorld();
+
+  // 1. Open guided tour focus and clear via onPointerMissed on empty sky
+  await page.getByRole("button", { name: /Iniciar recorrido/ }).click();
+  const tour = page.getByRole("group", { name: "Recorrido guiado" });
+  await expect(tour.getByRole("heading", { level: 2 })).toHaveText("Sobre mí");
+  await page.mouse.click(420, 145);
+  await expect(tour.getByRole("heading")).toHaveCount(0);
+  await page.waitForTimeout(1300);
+
+  // 2. Open an interactive Html 3D prop card and close it via onPointerMissed
+  const skillsZone = ZONES.find((zone) => zone.id === "skills")!;
+  const orb = new Vector3(
+    skillsZone.position[0],
+    1.96,
+    skillsZone.position[2] + 2.0,
+  ).project(c);
+  await page.mouse.click(
+    ((orb.x + 1) * view.width) / 2,
+    ((-orb.y + 1) * view.height) / 2,
+  );
+  const card = page.locator('[data-scene-card="Experiencia 3D"]');
+  await expect(card).toBeVisible();
+  await page.mouse.click(420, 145);
+  await expect(card).toHaveCount(0);
+
+  // 3. onContextMenu on a pavilion focuses that zone; onContextMenu on plaza clears focus
+  const aboutZone = ZONES.find((zone) => zone.id === "about")!;
+  const aboutDeck = new Vector3(
+    aboutZone.position[0] + 2.6,
+    0.1,
+    aboutZone.position[2] + 1.8,
+  ).project(c);
+  const aboutX = ((aboutDeck.x + 1) * view.width) / 2;
+  const aboutY = ((-aboutDeck.y + 1) * view.height) / 2;
+  await page.mouse.click(aboutX, aboutY, { button: "right" });
+  await expect(tour.getByRole("heading", { level: 2 })).toHaveText("Sobre mí");
+
+  const plazaPoint = new Vector3(0, 0.14, 2.2).project(c);
+  await page.mouse.click(
+    ((plazaPoint.x + 1) * view.width) / 2,
+    ((-plazaPoint.y + 1) * view.height) / 2,
+    { button: "right" },
+  );
+  await expect(tour.getByRole("heading")).toHaveCount(0);
+  await page.waitForTimeout(1300);
+
+  // 4. onDoubleClick on a pavilion navigates directly to its HTML destination
+  await page.mouse.dblclick(aboutX, aboutY);
+  await expect(page).toHaveURL(/#sobre-mi$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+
+  expect([...new Set(requests.map((url) => new URL(url).origin))]).toEqual([
+    "http://127.0.0.1:4173",
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test("audio mute toggle, video texture and lazy ?debug=1 mode (Leva, useHelper, R3F telemetry) work with zero console errors", async ({
+  page,
+}) => {
+  const normalRequests: string[] = [];
+  const errors: string[] = [];
+  page.on("request", (r) => normalRequests.push(r.url()));
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  // Normal navigation: audio starts muted, video texture plays, no DebugTools/leva chunks fetched
+  await ready(page);
+  const canvas = page.locator("canvas");
+  const container = page.locator(".canvas-container");
+  await expect(canvas).toHaveAttribute("data-video-texture", "ready");
+  await expect(canvas).toHaveAttribute("data-audio-ready", "true");
+  await expect(container).toHaveAttribute("data-audio-muted", "true");
+  await expect(page.locator("[data-debug-overlay]")).toHaveCount(0);
+  expect(normalRequests.some((url) => /DebugTools|leva/i.test(url))).toBe(false);
+
+  const audioBtn = page.getByRole("button", { name: "Sonido", exact: true });
+  await expect(audioBtn).toHaveAttribute("aria-pressed", "false");
+  await audioBtn.click();
+  const muteBtn = page.getByRole("button", { name: "Silenciar", exact: true });
+  await expect(muteBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(container).toHaveAttribute("data-audio-muted", "false");
+  await muteBtn.click();
+  await expect(
+    page.getByRole("button", { name: "Sonido", exact: true }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await expect(container).toHaveAttribute("data-audio-muted", "true");
+
+  // Debug navigation (?debug=1): lazy-loads DebugTools, Leva, light helpers, Physics debug and live telemetry
+  const debugRequests: string[] = [];
+  page.on("request", (r) => debugRequests.push(r.url()));
+  await page.goto("/?debug=1#exploracion");
+  await expect(page.locator("[data-asset][data-state=ready]")).toHaveCount(4);
+  await expect(page.locator("[data-debug-overlay=true]")).toBeVisible();
+  await expect(page.locator("[data-debug-perf=true]")).toBeVisible();
+  await expect(page.locator("[data-debug-leva=true]")).toBeVisible();
+  await expect(page.locator("canvas")).toHaveAttribute(
+    "data-debug-tools",
+    "active",
+  );
+  await expect(page.locator("canvas")).toHaveAttribute(
+    "data-debug-helpers",
+    "3",
+  );
+  await expect(page.locator("canvas")).toHaveAttribute(
+    "data-physics-debug",
+    "true",
+  );
+  await expect(page.getByText("Iluminación e IBL")).toBeVisible();
+  await expect
+    .poll(async () =>
+      Number(await page.locator('[data-telemetry="fps"]').textContent()),
+    )
+    .toBeGreaterThan(0);
+  await expect
+    .poll(async () =>
+      Number(await page.locator('[data-telemetry="calls"]').textContent()),
+    )
+    .toBeGreaterThan(0);
+  await expect
+    .poll(async () =>
+      Number(await page.locator('[data-telemetry="triangles"]').textContent()),
+    )
+    .toBeGreaterThan(0);
+
+  await page.screenshot({ path: "work/scene-debug.png" });
+  expect([...new Set(debugRequests.map((url) => new URL(url).origin))]).toEqual([
+    "http://127.0.0.1:4173",
+  ]);
+  expect(errors).toEqual([]);
+});

@@ -1,5 +1,30 @@
+import type { KeyboardControlsEntry } from "@react-three/drei";
+
 export type CameraMode = "orbit" | "third-person";
 export type AvatarAnimation = "Idle" | "Walk" | "Run" | "Jump";
+
+export type AvatarControlName =
+  | "forward"
+  | "backward"
+  | "left"
+  | "right"
+  | "jump"
+  | "sprint"
+  | "rotateLeft"
+  | "rotateRight";
+
+export type AvatarControlsState = Record<AvatarControlName, boolean>;
+
+export const KEYBOARD_CONTROLS_MAP: KeyboardControlsEntry<AvatarControlName>[] = [
+  { name: "forward", keys: ["ArrowUp", "KeyW"] },
+  { name: "backward", keys: ["ArrowDown", "KeyS"] },
+  { name: "left", keys: ["ArrowLeft", "KeyA"] },
+  { name: "right", keys: ["ArrowRight", "KeyD"] },
+  { name: "jump", keys: ["Space"] },
+  { name: "sprint", keys: ["ShiftLeft", "ShiftRight"] },
+  { name: "rotateLeft", keys: ["KeyQ"] },
+  { name: "rotateRight", keys: ["KeyE"] },
+];
 
 export interface VirtualControlState {
   moveX: number;
@@ -75,6 +100,30 @@ export function relativeMovementVector(
   };
 }
 
+export function relativeMovementFromControls(
+  controls: Pick<AvatarControlsState, "forward" | "backward" | "left" | "right">,
+  yaw: number,
+  speed: number,
+  virtualInput?: Pick<VirtualControlState, "moveX" | "moveZ">,
+) {
+  const keyRight = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
+  const keySouth = (controls.backward ? 1 : 0) - (controls.forward ? 1 : 0);
+  const rightInput = keyRight + (virtualInput?.moveX ?? 0);
+  const southInput = keySouth + (virtualInput?.moveZ ?? 0);
+  const rawLen = Math.hypot(rightInput, southInput);
+  if (rawLen < 1e-4) return { x: 0, z: 0 };
+  const keyboardActive = keyRight !== 0 || keySouth !== 0;
+  const scale = rawLen > 1 || keyboardActive ? rawLen : 1;
+  const normRight = rightInput / scale;
+  const normForward = -southInput / scale;
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  return {
+    x: (normRight * cosY - normForward * sinY) * speed,
+    z: (-normRight * sinY - normForward * cosY) * speed,
+  };
+}
+
 export function isSprintActive(
   keys: ReadonlySet<string>,
   virtualInput?: Pick<VirtualControlState, "sprint">,
@@ -88,6 +137,12 @@ export function isSprintActive(
 
 export function yawDeltaFromKeys(keys: ReadonlySet<string>) {
   return (keys.has("KeyQ") ? 1 : 0) - (keys.has("KeyE") ? 1 : 0);
+}
+
+export function yawDeltaFromControls(
+  controls: Pick<AvatarControlsState, "rotateLeft" | "rotateRight">,
+) {
+  return (controls.rotateLeft ? 1 : 0) - (controls.rotateRight ? 1 : 0);
 }
 
 /** One input owner; keyup always clears even when focus has moved to HTML. */

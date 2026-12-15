@@ -1,19 +1,41 @@
-import { Suspense, useMemo, useRef } from "react";
-import { Center, Float, RoundedBox, Text3D } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  Center,
+  Float,
+  PositionalAudio,
+  RoundedBox,
+  Text3D,
+  useTexture,
+} from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
 import {
   ConeGeometry,
   CylinderGeometry,
-  DodecahedronGeometry,
+  DoubleSide,
+  IcosahedronGeometry,
   InstancedMesh,
   Mesh,
   MeshLambertMaterial,
-  MeshStandardMaterial,
+  MirroredRepeatWrapping,
   Object3D,
+  PositionalAudio as ThreePositionalAudio,
+  RepeatWrapping,
   RingGeometry,
+  SRGBColorSpace,
+  Vector2,
+  type Texture,
 } from "three";
-import { FONT_3D_URL } from "./assets";
+import {
+  FONT_3D_URL,
+  PLAZA_AUDIO_URL,
+  STONE_COLOR_URL,
+  STONE_DISPLACEMENT_URL,
+  STONE_NORMAL_URL,
+  STONE_OCCLUSION_URL,
+  STONE_ROUGHNESS_URL,
+} from "./assets";
 import { BOUNDARIES } from "./physics";
+import { usePortfolioStore } from "./store";
 import { ZONES, prefersReducedMotion } from "./world";
 
 const NOOP_RAYCAST = () => {};
@@ -23,19 +45,177 @@ const skipRaycast = (group: Object3D | null) => {
   });
 };
 
+const STONE_NORMAL_SCALE = new Vector2(0.45, 0.45);
+
+interface GroundPbrMaps {
+  meadow: { map: Texture };
+  plaza: { map: Texture };
+  dais: { map: Texture; normalMap: Texture; aoMap: Texture };
+  walkway: { map: Texture };
+  rock: {
+    map: Texture;
+    normalMap: Texture;
+    roughnessMap: Texture;
+    aoMap: Texture;
+    displacementMap: Texture;
+  };
+  border: { map: Texture; displacementMap: Texture };
+}
+
+function configureClone<T extends Texture>(
+  source: T,
+  rx: number,
+  ry: number,
+  wrap: typeof RepeatWrapping | typeof MirroredRepeatWrapping,
+  isColor = false,
+): T {
+  const tex = source.clone() as T;
+  if (isColor) tex.colorSpace = SRGBColorSpace;
+  tex.wrapS = wrap;
+  tex.wrapT = wrap;
+  tex.repeat.set(rx, ry);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function useStoneGroundMaps(): GroundPbrMaps {
+  const raw = useTexture({
+    map: STONE_COLOR_URL,
+    normalMap: STONE_NORMAL_URL,
+    roughnessMap: STONE_ROUGHNESS_URL,
+    aoMap: STONE_OCCLUSION_URL,
+    displacementMap: STONE_DISPLACEMENT_URL,
+  });
+
+  const cloned = useMemo<GroundPbrMaps>(
+    () => ({
+      meadow: {
+        map: configureClone(raw.map, 9, 8, MirroredRepeatWrapping, true),
+      },
+      plaza: {
+        map: configureClone(raw.map, 4, 4, RepeatWrapping, true),
+      },
+      dais: {
+        map: configureClone(raw.map, 3, 3, RepeatWrapping, true),
+        normalMap: configureClone(raw.normalMap, 3, 3, RepeatWrapping),
+        aoMap: configureClone(raw.aoMap, 3, 3, RepeatWrapping),
+      },
+      walkway: {
+        map: configureClone(raw.map, 1, 1, RepeatWrapping, true),
+      },
+      rock: {
+        map: configureClone(raw.map, 2, 2, MirroredRepeatWrapping, true),
+        normalMap: configureClone(raw.normalMap, 2, 2, MirroredRepeatWrapping),
+        roughnessMap: configureClone(raw.roughnessMap, 2, 2, MirroredRepeatWrapping),
+        aoMap: configureClone(raw.aoMap, 2, 2, MirroredRepeatWrapping),
+        displacementMap: configureClone(raw.displacementMap, 2, 2, MirroredRepeatWrapping),
+      },
+      border: {
+        map: configureClone(raw.map, 12, 1, RepeatWrapping, true),
+        displacementMap: configureClone(raw.displacementMap, 12, 1, RepeatWrapping),
+      },
+    }),
+    [raw],
+  );
+
+  useEffect(() => {
+    return () => {
+      const textures: Texture[] = [
+        cloned.meadow.map,
+        cloned.plaza.map,
+        cloned.dais.map,
+        cloned.dais.normalMap,
+        cloned.dais.aoMap,
+        cloned.walkway.map,
+        cloned.rock.map,
+        cloned.rock.normalMap,
+        cloned.rock.roughnessMap,
+        cloned.rock.aoMap,
+        cloned.rock.displacementMap,
+        cloned.border.map,
+        cloned.border.displacementMap,
+      ];
+      for (const tex of textures) tex.dispose();
+    };
+  }, [cloned]);
+
+  return cloned;
+}
+
+class MediaErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/** Spatial lighthouse chime controlled by store.muted (never auto-plays without user action). */
+function PlazaAmbientAudioContent() {
+  const soundRef = useRef<ThreePositionalAudio>(null);
+  const muted = usePortfolioStore((s) => s.muted);
+  const { gl } = useThree();
+
+  useEffect(() => {
+    gl.domElement.dataset.audioReady = "true";
+    return () => {
+      delete gl.domElement.dataset.audioReady;
+    };
+  }, [gl]);
+
+  useEffect(() => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    if (muted) {
+      try {
+        if (sound.isPlaying) sound.pause();
+      } catch {
+        // Ignore pause errors when AudioContext was never resumed.
+      }
+      return;
+    }
+    try {
+      const ctx = sound.context;
+      if (ctx && ctx.state === "suspended") {
+        void ctx.resume().catch(() => {});
+      }
+      sound.setVolume(0.3);
+      if (sound.buffer && !sound.isPlaying) {
+        sound.play();
+      }
+    } catch {
+      // Ignore playback errors in environments without audio hardware.
+    }
+  }, [muted]);
+
+  return (
+    <PositionalAudio
+      ref={soundRef}
+      url={PLAZA_AUDIO_URL}
+      distance={8}
+      loop
+      autoplay={false}
+    />
+  );
+}
+
 // Shared, module-level geometry keeps the decorative props cheap.
 // Matte landscape surfaces use MeshLambertMaterial to avoid redundant per-pixel PMREM/LTC work across 1.4M background pixels.
 const trunk = new CylinderGeometry(0.08, 0.12, 0.7, 6);
 const foliage = new ConeGeometry(0.65, 1.45, 7);
-const rock = new DodecahedronGeometry(0.36, 0);
+const rock = new IcosahedronGeometry(0.36, 1);
 const trunkMaterial = new MeshLambertMaterial({ color: "#8a6f55" });
-const rockMaterial = new MeshLambertMaterial({
+const fallbackRockMaterial = new MeshLambertMaterial({
   color: "#cfc6b0",
   flatShading: true,
 });
 const leafMaterials = ["#7f9a7d", "#6a8c72", "#93ad8a"].map(
-  (color) =>
-    new MeshLambertMaterial({ color, flatShading: true }),
+  (color) => new MeshLambertMaterial({ color, flatShading: true }),
 );
 
 // [x, z, scale] — kept along the outer rim of the 30 × 26 island so platforms, sightlines and walkways stay clear.
@@ -71,7 +251,7 @@ const ROCKS: [number, number, number][] = [
   [3.9, -10.6, 0.75],
 ];
 
-function TreesAndRocks() {
+function TreesAndRocks({ rockMaps }: { rockMaps?: GroundPbrMaps["rock"] }) {
   const trunkRef = (mesh: InstancedMesh | null) => {
     if (!mesh) return;
     const dummy = new Object3D();
@@ -116,7 +296,7 @@ function TreesAndRocks() {
     if (!mesh) return;
     const dummy = new Object3D();
     ROCKS.forEach(([x, z, s], i) => {
-      dummy.position.set(x, -0.04, z);
+      dummy.position.set(x, -0.02, z);
       dummy.rotation.set(0, i * 1.3, 0);
       dummy.scale.set(s, s * 0.72, s);
       dummy.updateMatrix();
@@ -128,7 +308,7 @@ function TreesAndRocks() {
   const topCounts = [0, 1, 2].map((g) => TREES.filter((_, i) => (i + 1) % 3 === g).length);
 
   return (
-    <>
+    <group ref={skipRaycast}>
       <instancedMesh ref={trunkRef} args={[trunk, trunkMaterial, TREES.length]} />
       {[0, 1, 2].map((g) => (
         <instancedMesh
@@ -146,13 +326,36 @@ function TreesAndRocks() {
           args={[foliage, leafMaterials[g], topCounts[g]]}
         />
       ))}
-      <instancedMesh ref={rockRef} args={[rock, rockMaterial, ROCKS.length]} receiveShadow />
-    </>
+      {rockMaps ? (
+        <instancedMesh ref={rockRef} args={[rock, undefined, ROCKS.length]} receiveShadow>
+          <meshStandardMaterial
+            color="#d8cfba"
+            map={rockMaps.map}
+            normalMap={rockMaps.normalMap}
+            normalScale={STONE_NORMAL_SCALE}
+            roughnessMap={rockMaps.roughnessMap}
+            aoMap={rockMaps.aoMap}
+            aoMapIntensity={0.55}
+            displacementMap={rockMaps.displacementMap}
+            displacementScale={0.07}
+            displacementBias={-0.025}
+            roughness={0.88}
+            metalness={0.02}
+          />
+        </instancedMesh>
+      ) : (
+        <instancedMesh
+          ref={rockRef}
+          args={[rock, fallbackRockMaterial, ROCKS.length]}
+          receiveShadow
+        />
+      )}
+    </group>
   );
 }
 
 /** Wide cobblestone avenues linking the central plaza with all 4 sections and the south gate. */
-function Walkways() {
+function Walkways({ maps }: { maps?: GroundPbrMaps["walkway"] }) {
   const tiles = useMemo(() => {
     const result: { x: number; z: number; r: number }[] = [];
     // Diagonal avenues from plaza perimeter (r = 4.2) toward each corner pavilion.
@@ -200,41 +403,38 @@ function Walkways() {
   };
 
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, tiles.length]} receiveShadow>
-      <boxGeometry args={[0.5, 0.08, 0.5]} />
-      <meshLambertMaterial color="#f6efe0" />
-    </instancedMesh>
+    <group ref={skipRaycast}>
+      <instancedMesh ref={ref} args={[undefined, undefined, tiles.length]} receiveShadow>
+        <boxGeometry args={[0.5, 0.08, 0.5]} />
+        {maps ? (
+          <meshLambertMaterial color="#f6efe0" map={maps.map} />
+        ) : (
+          <meshLambertMaterial color="#f6efe0" />
+        )}
+      </instancedMesh>
+    </group>
   );
 }
 
 /** Curved stone bench seated along the plaza rim facing the central monument. */
 function CurvedBench({ x, z }: { x: number; z: number }) {
   const rotationY = Math.atan2(-x, -z);
-  const segments = [-0.46, 0, 0.46];
   return (
     <group position={[x, 0.02, z]} rotation={[0, rotationY, 0]}>
       {[-0.5, 0.5].map((lx) => (
-        <mesh key={lx} position={[lx, 0.2, 0.05]} castShadow>
+        <mesh key={lx} position={[lx, 0.2, 0.05]}>
           <boxGeometry args={[0.18, 0.36, 0.38]} />
           <meshLambertMaterial color="#193b36" />
         </mesh>
       ))}
-      {segments.map((s, i) => (
-        <group
-          key={i}
-          position={[s * 1.25, 0.4, Math.abs(s) * 0.16]}
-          rotation={[0, -s * 0.36, 0]}
-        >
-          <mesh>
-            <boxGeometry args={[0.52, 0.14, 0.46]} />
-            <meshLambertMaterial color="#f4ecda" />
-          </mesh>
-          <mesh position={[0, 0.18, -0.18]}>
-            <boxGeometry args={[0.52, 0.24, 0.08]} />
-            <meshLambertMaterial color="#193b36" />
-          </mesh>
-        </group>
-      ))}
+      <mesh position={[0, 0.4, 0.06]}>
+        <boxGeometry args={[1.65, 0.14, 0.46]} />
+        <meshLambertMaterial color="#f4ecda" />
+      </mesh>
+      <mesh position={[0, 0.58, -0.13]}>
+        <boxGeometry args={[1.65, 0.24, 0.08]} />
+        <meshLambertMaterial color="#193b36" />
+      </mesh>
     </group>
   );
 }
@@ -245,24 +445,23 @@ function GardenLantern({ x, z }: { x: number; z: number }) {
     <group position={[x, 0.02, z]}>
       <mesh position={[0, 0.1, 0]}>
         <cylinderGeometry args={[0.18, 0.24, 0.2, 8]} />
-        <meshStandardMaterial color="#cfc4ac" roughness={0.88} />
+        <meshLambertMaterial color="#cfc4ac" />
       </mesh>
-      <mesh position={[0, 0.92, 0]} castShadow>
+      <mesh position={[0, 0.92, 0]}>
         <cylinderGeometry args={[0.05, 0.075, 1.5, 8]} />
-        <meshStandardMaterial color="#193b36" roughness={0.55} metalness={0.25} />
+        <meshLambertMaterial color="#193b36" />
       </mesh>
       <mesh position={[0, 1.78, 0]}>
         <cylinderGeometry args={[0.16, 0.14, 0.26, 6]} />
-        <meshStandardMaterial
+        <meshLambertMaterial
           color="#fdfcf7"
           emissive="#f4d28b"
           emissiveIntensity={0.85}
-          roughness={0.35}
         />
       </mesh>
       <mesh position={[0, 1.98, 0]}>
         <coneGeometry args={[0.24, 0.18, 6]} />
-        <meshStandardMaterial color="#193b36" roughness={0.5} />
+        <meshLambertMaterial color="#193b36" />
       </mesh>
     </group>
   );
@@ -283,7 +482,13 @@ const PLAZA_LANTERNS: [number, number][] = [
 ];
 
 /** Grand central plaza (r = 4.2m): stepped stone terrace, compass arcs, planter (r = 1.6m), tall monument (~3.4m). */
-function Plaza() {
+function Plaza({
+  plazaMaps,
+  daisMaps,
+}: {
+  plazaMaps?: GroundPbrMaps["plaza"];
+  daisMaps?: GroundPbrMaps["dais"];
+}) {
   const astrolabe = useRef<Mesh>(null);
   const reducedMotion = prefersReducedMotion();
   const arcs = useMemo(
@@ -298,6 +503,8 @@ function Plaza() {
     [],
   );
 
+  useEffect(() => () => arcs.forEach((a) => a.geometry.dispose()), [arcs]);
+
   useFrame(({ clock }) => {
     if (astrolabe.current && !reducedMotion) {
       astrolabe.current.rotation.y = clock.elapsedTime * 0.55;
@@ -306,29 +513,61 @@ function Plaza() {
   });
 
   return (
-    <group name="plaza">
+    <group
+      name="plaza"
+      onClick={(event) => {
+        if (event.delta > 6) return;
+        event.stopPropagation();
+        usePortfolioStore.getState().clearSelection();
+      }}
+      onContextMenu={(event) => {
+        event.stopPropagation();
+        event.nativeEvent.preventDefault();
+        const state = usePortfolioStore.getState();
+        if (state.focus || state.activeProp) {
+          state.clearSelection();
+        } else if (state.mode === "orbit") {
+          state.resetWorld();
+        }
+      }}
+    >
       {/* Outer stepped terrace (radius 4.2m, diameter 8.4m) */}
       <mesh position={[0, -0.03, 0]} receiveShadow>
         <cylinderGeometry args={[4.2, 4.38, 0.14, 40]} />
-        <meshLambertMaterial color="#ebe3cd" />
+        {plazaMaps ? (
+          <meshLambertMaterial color="#efe7d3" map={plazaMaps.map} />
+        ) : (
+          <meshLambertMaterial color="#ebe3cd" />
+        )}
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.042, 0]}>
         <ringGeometry args={[4.02, 4.2, 40]} />
-        <meshLambertMaterial color="#c9bea2" />
+        <meshLambertMaterial color="#c9bea2" side={DoubleSide} />
       </mesh>
       {/* Inner upper stone dais */}
       <mesh position={[0, 0.05, 0]} receiveShadow>
         <cylinderGeometry args={[3.2, 3.35, 0.08, 40]} />
-        <meshLambertMaterial color="#f5efe1" />
+        {daisMaps ? (
+          <meshLambertMaterial
+            color="#f8f3e8"
+            map={daisMaps.map}
+            normalMap={daisMaps.normalMap}
+            normalScale={STONE_NORMAL_SCALE}
+            aoMap={daisMaps.aoMap}
+            aoMapIntensity={0.44}
+          />
+        ) : (
+          <meshLambertMaterial color="#f5efe1" />
+        )}
       </mesh>
       {/* Cartographic meridian rings */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.093, 0]}>
         <ringGeometry args={[2.8, 2.86, 48]} />
-        <meshLambertMaterial color="#465a4f" />
+        <meshLambertMaterial color="#465a4f" side={DoubleSide} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.093, 0]}>
         <ringGeometry args={[1.78, 1.84, 40]} />
-        <meshLambertMaterial color="#9fb0a2" />
+        <meshLambertMaterial color="#9fb0a2" side={DoubleSide} />
       </mesh>
       {/* Zone compass arcs */}
       {arcs.map(({ zone, geometry }) => (
@@ -338,21 +577,21 @@ function Plaza() {
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, 0.095, 0]}
         >
-          <meshStandardMaterial
+          <meshLambertMaterial
             color={zone.color}
             emissive={zone.color}
             emissiveIntensity={0.28}
-            roughness={0.55}
+            side={DoubleSide}
           />
         </mesh>
       ))}
       {/* Central planter (r = 1.6m) matching single CylinderCollider args={[0.3, 1.55]} */}
       <mesh position={[0, 0.19, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.6, 1.66, 0.28, 48]} />
+        <cylinderGeometry args={[1.6, 1.66, 0.28, 36]} />
         <meshLambertMaterial color="#d9cfba" />
       </mesh>
-      <mesh position={[0, 0.21, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.46, 1.48, 0.3, 48]} />
+      <mesh position={[0, 0.21, 0]} receiveShadow>
+        <cylinderGeometry args={[1.46, 1.48, 0.3, 36]} />
         <meshLambertMaterial color="#6e9072" />
       </mesh>
       {[
@@ -361,27 +600,27 @@ function Plaza() {
         [-0.95, 0.68, 0.22],
         [0.95, 0.68, 0.24],
       ].map(([sx, sz, sr], idx) => (
-        <mesh key={idx} position={[sx, 0.38, sz]} castShadow>
+        <mesh key={idx} position={[sx, 0.38, sz]}>
           <dodecahedronGeometry args={[sr, 0]} />
           <meshLambertMaterial color={idx % 2 ? "#7fa083" : "#90ad8b"} flatShading />
         </mesh>
       ))}
-      {/* Tall central lighthouse monument (~3.4m) */}
-      <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
+      {/* Tall central lighthouse monument (~3.4m) + spatial PositionalAudio */}
+      <mesh position={[0, 0.48, 0]} receiveShadow>
         <cylinderGeometry args={[0.56, 0.72, 0.36, 8]} />
-        <meshStandardMaterial color="#193b36" roughness={0.6} />
+        <meshLambertMaterial color="#193b36" />
       </mesh>
-      <mesh position={[0, 0.76, 0]} castShadow receiveShadow>
+      <mesh position={[0, 0.76, 0]} receiveShadow>
         <cylinderGeometry args={[0.42, 0.52, 0.22, 8]} />
-        <meshStandardMaterial color="#f5efe1" roughness={0.75} />
+        <meshLambertMaterial color="#f5efe1" />
       </mesh>
       <mesh position={[0, 1.62, 0]} castShadow>
         <cylinderGeometry args={[0.18, 0.32, 1.55, 8]} />
         <meshStandardMaterial color="#193b36" roughness={0.5} metalness={0.28} />
       </mesh>
       {[0.92, 1.65, 2.34].map((y) => (
-        <mesh key={y} position={[0, y, 0]} castShadow>
-          <cylinderGeometry args={[0.28, 0.28, 0.08, 12]} />
+        <mesh key={y} position={[0, y, 0]}>
+          <cylinderGeometry args={[0.28, 0.28, 0.08, 10]} />
           <meshStandardMaterial color="#d9ba71" roughness={0.26} metalness={0.72} />
         </mesh>
       ))}
@@ -413,11 +652,16 @@ function Plaza() {
           <torusGeometry args={[0.62, 0.032, 10, 36]} />
           <meshStandardMaterial color="#d9ba71" roughness={0.22} metalness={0.8} />
         </mesh>
+        <MediaErrorBoundary>
+          <Suspense fallback={null}>
+            <PlazaAmbientAudioContent />
+          </Suspense>
+        </MediaErrorBoundary>
       </group>
       {/* Carved 3D plaza nameplate */}
-      <mesh position={[0, 0.72, 0.62]} castShadow>
+      <mesh position={[0, 0.72, 0.62]}>
         <boxGeometry args={[1.45, 0.38, 0.12]} />
-        <meshStandardMaterial color="#193b36" roughness={0.65} />
+        <meshLambertMaterial color="#193b36" />
       </mesh>
       <Suspense fallback={null}>
         <Center position={[0, 0.72, 0.7]}>
@@ -425,7 +669,7 @@ function Plaza() {
             font={FONT_3D_URL}
             size={0.17}
             height={0.04}
-            curveSegments={2}
+            curveSegments={1}
             bevelEnabled
             bevelThickness={0.01}
             bevelSize={0.008}
@@ -433,7 +677,7 @@ function Plaza() {
             raycast={NOOP_RAYCAST}
           >
             ATLAS 3D
-            <meshStandardMaterial color="#faf8f1" roughness={0.45} />
+            <meshLambertMaterial color="#faf8f1" />
           </Text3D>
         </Center>
       </Suspense>
@@ -450,16 +694,27 @@ function Plaza() {
 /** Entrance gate on the south walkway [0, -0.1, 11.2], tall enough for third-person sightlines underneath. */
 function Gate() {
   return (
-    <group name="gate" position={[0, -0.1, 11.2]}>
-      {[-1.75, 1.75].map((x) => (
+    <group name="gate" position={[0, -0.1, 11.2]} ref={skipRaycast}>
+      {[-1.75, 1.75].map((x, idx) => (
         <group key={x} position={[x, 0, 0]}>
-          <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
+          <mesh position={[0, 0.2, 0]} receiveShadow>
             <boxGeometry args={[0.48, 0.4, 0.48]} />
             <meshLambertMaterial color="#d9cfba" />
           </mesh>
           <mesh position={[0, 2.15, 0]} castShadow>
             <boxGeometry args={[0.24, 3.9, 0.24]} />
             <meshLambertMaterial color="#193b36" />
+          </mesh>
+          {/* Open botanical DoubleSide hanging pennant on each gate pillar */}
+          <mesh
+            position={[idx === 0 ? -0.34 : 0.34, 3.05, 0]}
+            rotation={[0, idx === 0 ? 0.12 : -0.12, 0]}
+          >
+            <planeGeometry args={[0.44, 1.45]} />
+            <meshLambertMaterial
+              color={idx === 0 ? "#6a9e8d" : "#b55e3d"}
+              side={DoubleSide}
+            />
           </mesh>
         </group>
       ))}
@@ -481,7 +736,7 @@ function Gate() {
             font={FONT_3D_URL}
             size={0.22}
             height={0.04}
-            curveSegments={2}
+            curveSegments={1}
             bevelEnabled
             bevelThickness={0.01}
             bevelSize={0.008}
@@ -497,71 +752,146 @@ function Gate() {
   );
 }
 
-/** Expanded floating island (30 × 26): meadow slab, earth strata, rocky keel, grand plaza and avenues. */
-export default function Ground() {
+/** Subdivided outer stone ledge with displacementMap outside the walkable bounds. */
+function PeripheralStoneLedges({ borderMaps }: { borderMaps: GroundPbrMaps["border"] }) {
   return (
-    <group name="ground" ref={skipRaycast}>
-      {BOUNDARIES.map((wall) => (
+    <group name="island-stone-rim" ref={skipRaycast}>
+      {[-12.05, 12.05].map((z, i) => (
         <mesh
-          key={wall.id}
-          position={[wall.position[0], -0.02, wall.position[2]]}
-          receiveShadow
+          key={`ns-${i}`}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, -0.09, z]}
         >
-          <boxGeometry args={[wall.half[0] * 2, 0.18, wall.half[2] * 2]} />
-          <meshLambertMaterial color="#678266" />
+          <planeGeometry args={[28.2, 0.72, 16, 2]} />
+          <meshLambertMaterial
+            color="#d8cfba"
+            map={borderMaps.map}
+            displacementMap={borderMaps.displacementMap}
+            displacementScale={0.055}
+            displacementBias={-0.02}
+          />
         </mesh>
       ))}
-      <RoundedBox
-        args={[30, 0.6, 26]}
-        radius={0.24}
-        smoothness={1}
-        bevelSegments={1}
-        position={[0, -0.4, 0]}
-      >
-        <meshLambertMaterial color="#d4cab2" />
-      </RoundedBox>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.095, 0]} receiveShadow>
-        <planeGeometry args={[28.4, 24.4]} />
-        <meshLambertMaterial color="#a8bc9c" />
-      </mesh>
-      <RoundedBox
-        args={[28.6, 0.85, 24.6]}
-        radius={0.32}
-        smoothness={1}
-        bevelSegments={1}
-        position={[0, -1.12, 0]}
-      >
-        <meshLambertMaterial color="#cdb995" />
-      </RoundedBox>
-      <RoundedBox
-        args={[26.8, 0.7, 22.8]}
-        radius={0.28}
-        smoothness={1}
-        bevelSegments={1}
-        position={[0, -1.88, 0]}
-      >
-        <meshLambertMaterial color="#b49c78" />
-      </RoundedBox>
-      <mesh
-        position={[0, -4.9, 0]}
-        rotation={[Math.PI, Math.PI / 4, 0]}
-        scale={[1, 1, 0.86]}
-      >
-        <coneGeometry args={[17.8, 5.4, 4, 1]} />
-        <meshLambertMaterial color="#9f8865" flatShading />
-      </mesh>
-      <mesh position={[3.4, -6.2, -2.2]} rotation={[Math.PI, 0.35, 0]}>
-        <coneGeometry args={[4.2, 4.0, 5, 1]} />
-        <meshLambertMaterial color="#8e7859" flatShading />
-      </mesh>
-      <mesh position={[-4.2, -5.8, 2.6]} rotation={[Math.PI, -0.45, 0]}>
-        <coneGeometry args={[3.4, 3.2, 5, 1]} />
-        <meshLambertMaterial color="#968060" flatShading />
-      </mesh>
-      <Walkways />
-      <Plaza />
-      <Gate />
-      <TreesAndRocks />
+      {[-14.05, 14.05].map((x, i) => (
+        <mesh
+          key={`ew-${i}`}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[x, -0.09, 0]}
+        >
+          <planeGeometry args={[0.72, 23.4, 2, 16]} />
+          <meshLambertMaterial
+            color="#d8cfba"
+            map={borderMaps.map}
+            displacementMap={borderMaps.displacementMap}
+            displacementScale={0.055}
+            displacementBias={-0.02}
+          />
+        </mesh>
+      ))}
     </group>
+  );
+}
+
+function GroundStructure({ maps }: { maps?: GroundPbrMaps }) {
+  return (
+    <group name="ground">
+      <group ref={skipRaycast}>
+        {BOUNDARIES.map((wall) => (
+          <mesh
+            key={wall.id}
+            position={[wall.position[0], -0.02, wall.position[2]]}
+            receiveShadow
+          >
+            <boxGeometry args={[wall.half[0] * 2, 0.18, wall.half[2] * 2]} />
+            <meshLambertMaterial color="#678266" />
+          </mesh>
+        ))}
+        <RoundedBox
+          args={[30, 0.6, 26]}
+          radius={0.24}
+          smoothness={1}
+          bevelSegments={1}
+          position={[0, -0.4, 0]}
+        >
+          <meshLambertMaterial color="#d4cab2" />
+        </RoundedBox>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.095, 0]} receiveShadow>
+          <planeGeometry args={[28.4, 24.4]} />
+          {maps ? (
+            <meshLambertMaterial color="#b4c8a6" map={maps.meadow.map} />
+          ) : (
+            <meshLambertMaterial color="#a8bc9c" />
+          )}
+        </mesh>
+        <RoundedBox
+          args={[28.6, 0.85, 24.6]}
+          radius={0.32}
+          smoothness={1}
+          bevelSegments={1}
+          position={[0, -1.12, 0]}
+        >
+          <meshLambertMaterial color="#cdb995" />
+        </RoundedBox>
+        <RoundedBox
+          args={[26.8, 0.7, 22.8]}
+          radius={0.28}
+          smoothness={1}
+          bevelSegments={1}
+          position={[0, -1.88, 0]}
+        >
+          <meshLambertMaterial color="#b49c78" />
+        </RoundedBox>
+        <mesh
+          position={[0, -4.9, 0]}
+          rotation={[Math.PI, Math.PI / 4, 0]}
+          scale={[1, 1, 0.86]}
+        >
+          <coneGeometry args={[17.8, 5.4, 4, 1]} />
+          <meshLambertMaterial color="#9f8865" flatShading />
+        </mesh>
+        <mesh position={[3.4, -6.2, -2.2]} rotation={[Math.PI, 0.35, 0]}>
+          <coneGeometry args={[4.2, 4.0, 5, 1]} />
+          <meshLambertMaterial color="#8e7859" flatShading />
+        </mesh>
+        <mesh position={[-4.2, -5.8, 2.6]} rotation={[Math.PI, -0.45, 0]}>
+          <coneGeometry args={[3.4, 3.2, 5, 1]} />
+          <meshLambertMaterial color="#968060" flatShading />
+        </mesh>
+      </group>
+      {maps && <PeripheralStoneLedges borderMaps={maps.border} />}
+      <Walkways maps={maps?.walkway} />
+      <Plaza plazaMaps={maps?.plaza} daisMaps={maps?.dais} />
+      <Gate />
+      <TreesAndRocks rockMaps={maps?.rock} />
+    </group>
+  );
+}
+
+function GroundWithPbr() {
+  const maps = useStoneGroundMaps();
+  return <GroundStructure maps={maps} />;
+}
+
+class TextureErrorBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+/** Expanded floating island (30 × 26): meadow slab, PBR stone plaza/walkways/rocks, displaced rim, and spatial audio. */
+export default function Ground() {
+  return (
+    <TextureErrorBoundary fallback={<GroundStructure />}>
+      <Suspense fallback={<GroundStructure />}>
+        <GroundWithPbr />
+      </Suspense>
+    </TextureErrorBoundary>
   );
 }

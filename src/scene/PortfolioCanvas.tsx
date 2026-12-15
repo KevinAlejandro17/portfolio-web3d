@@ -6,18 +6,12 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type MutableRefObject,
 } from "react";
+import { KeyboardControls, useProgress } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { useProgress } from "@react-three/drei";
+import { PROJECTS, projectHref, projectTitle } from "../content/portfolio";
 import { SceneUnavailable } from "../ui/SceneBoundary";
-import SceneCamera from "./SceneCamera";
-import SceneEnvironment from "./SceneEnvironment";
-import Ground from "./Ground";
-import type { CameraMode, VirtualControlState } from "./input";
-import type { LightingPreset } from "./lighting";
-const PhysicsWorld = lazy(() => import("./PhysicsWorld"));
-import SceneAssets, { clearFailedModels, preloadModels } from "./SceneAssets";
+import { ZONE_DESTINATIONS } from "../ui/routes";
 import {
   ASSETS,
   initialAssetStates,
@@ -25,10 +19,20 @@ import {
   type AssetState,
 } from "./assets";
 import CameraControls from "./CameraControls";
+import Ground from "./Ground";
+import { KEYBOARD_CONTROLS_MAP } from "./input";
+import SceneAssets, { clearFailedModels, preloadModels } from "./SceneAssets";
+import SceneCamera from "./SceneCamera";
+import SceneEnvironment from "./SceneEnvironment";
+import { usePortfolioStore } from "./store";
+import { ZONES } from "./world";
 import ZoneLabelProjection from "./ZoneLabelProjection";
-import { PROJECTS, projectHref, projectTitle } from "../content/portfolio";
-import { ZONES, type ZoneId } from "./world";
-import { ZONE_DESTINATIONS } from "../ui/routes";
+
+const PhysicsWorld = lazy(() => import("./PhysicsWorld"));
+const DebugSceneTools = lazy(() => import("./DebugTools"));
+const DebugOverlay = lazy(() =>
+  import("./DebugTools").then((mod) => ({ default: mod.DebugOverlay })),
+);
 
 function hasWebGL2() {
   try {
@@ -40,31 +44,70 @@ function hasWebGL2() {
   }
 }
 
-/** Canvas owns the renderer; scene modules only own their respective objects. */
-export default function PortfolioCanvas({
-  resetVersion,
-  mode,
-  preset = "daylight",
-  focus,
-  onFocus,
-  debugPhysics = false,
-  nearbyZone = null,
-  virtualInputRef,
-  onZoneEnter,
-  onZoneExit,
+function LoadingStatus({
+  assetsReady,
+  failedAssets,
+  onRetry,
 }: {
-  resetVersion: number;
-  mode: CameraMode;
-  preset?: LightingPreset;
-  focus: ZoneId | null;
-  onFocus: (zone: ZoneId | null) => void;
-  debugPhysics?: boolean;
-  nearbyZone?: ZoneId | null;
-  virtualInputRef: MutableRefObject<VirtualControlState>;
-  onZoneEnter?: (zone: ZoneId) => void;
-  onZoneExit?: (zone: ZoneId) => void;
+  assetsReady: boolean;
+  failedAssets: readonly (typeof ASSETS)[number][];
+  onRetry: () => void;
 }) {
-  const [hovered, setHovered] = useState<ZoneId | null>(null);
+  const { active: loadingActive, progress } = useProgress();
+  const progressPercent = Math.min(
+    100,
+    Math.max(0, Math.round(assetsReady && !loadingActive ? 100 : progress)),
+  );
+
+  return (
+    <div
+      className={`asset-feedback ${assetsReady ? "sr-only" : ""}`}
+      aria-live="polite"
+      data-loading-progress={progressPercent}
+    >
+      {failedAssets.length ? (
+        <>
+          <p>
+            Algunos elementos no se pudieron cargar. Puedes seguir explorando o{" "}
+            <a href="#lista">consultar el portafolio en lista</a>.
+          </p>
+          <button onClick={onRetry}>Reintentar carga</button>
+        </>
+      ) : assetsReady ? (
+        <p>El mundo está listo.</p>
+      ) : (
+        <div className="loading-progress">
+          <p>Cargando detalles del mundo… {progressPercent}%</p>
+          <div
+            className="loading-bar"
+            role="progressbar"
+            aria-label="Progreso de carga del mundo 3D"
+            aria-valuenow={progressPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <span style={{ width: `${progressPercent}%` }} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Canvas owns the renderer; scene modules read/update shared Zustand state directly. */
+export default function PortfolioCanvas() {
+  const mode = usePortfolioStore((s) => s.mode);
+  const preset = usePortfolioStore((s) => s.lighting);
+  const focus = usePortfolioStore((s) => s.focus);
+  const hovered = usePortfolioStore((s) => s.hovered);
+  const nearbyZone = usePortfolioStore((s) => s.nearbyZone);
+  const debugMode = usePortfolioStore((s) => s.debugMode);
+  const debugPhysics = usePortfolioStore((s) => s.debugPhysics);
+  const quality = usePortfolioStore((s) => s.quality);
+  const muted = usePortfolioStore((s) => s.muted);
+  const setHovered = usePortfolioStore((s) => s.setHovered);
+  const clearSelection = usePortfolioStore((s) => s.clearSelection);
+
   const [arrived, setArrived] = useState(false);
   const settle = useCallback(() => setArrived(true), []);
   const labels = useRef<(HTMLAnchorElement | null)[]>([]);
@@ -72,7 +115,6 @@ export default function PortfolioCanvas({
   const [lost, setLost] = useState(false);
   const [assetStates, setAssetStates] = useState(initialAssetStates);
   const [assetVersion, setAssetVersion] = useState(0);
-  const { active: loadingActive, progress } = useProgress();
 
   const report = useCallback((id: AssetId, state: AssetState) => {
     setAssetStates((current) =>
@@ -90,10 +132,11 @@ export default function PortfolioCanvas({
   const assetsReady = ASSETS.every(
     (asset) => assetStates[asset.id] === "ready",
   );
-  const progressPercent = Math.min(
-    100,
-    Math.max(0, Math.round(assetsReady && !loadingActive ? 100 : progress)),
-  );
+  const handleRetry = useCallback(() => {
+    clearFailedModels(failedAssets.map((asset) => asset.id));
+    setAssetStates(initialAssetStates());
+    setAssetVersion((value) => value + 1);
+  }, [failedAssets]);
 
   // Capture non-bubbling loss events before the scene's passive effects run.
   const observeContext = useCallback((node: HTMLDivElement | null) => {
@@ -123,84 +166,48 @@ export default function PortfolioCanvas({
       ref={observeContext}
       data-lighting-preset={preset}
       data-active-sensor={nearbyZone ?? "none"}
-      data-physics-debug={String(debugPhysics)}
+      data-physics-debug={String(debugPhysics || debugMode)}
+      data-debug-mode={String(debugMode)}
+      data-audio-muted={String(muted)}
       aria-label="Mundo 3D del portafolio"
     >
-      <Canvas
-        shadows="percentage"
-        dpr={[1, 1.5]}
-        gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
-      >
-        <SceneCamera />
-        <SceneEnvironment preset={preset} focus={focus} />
-        <Ground />
+      <KeyboardControls map={KEYBOARD_CONTROLS_MAP}>
+        <Canvas
+          shadows="basic"
+          dpr={quality === "low" ? 1 : [1, 1.5]}
+          gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}
+          onPointerMissed={(event) => {
+            if (event.type === "click") clearSelection();
+          }}
+        >
+          <SceneCamera />
+          <SceneEnvironment assetsReady={assetsReady} />
+          <Ground />
+          <Suspense fallback={null}>
+            <PhysicsWorld />
+          </Suspense>
+          <SceneAssets key={assetVersion} report={report} />
+          {mode === "orbit" && <CameraControls onSettled={settle} />}
+          <ZoneLabelProjection labels={labels} visible={arrived} />
+          {debugMode && (
+            <Suspense fallback={null}>
+              <DebugSceneTools />
+            </Suspense>
+          )}
+        </Canvas>
+      </KeyboardControls>
+
+      {debugMode && (
         <Suspense fallback={null}>
-          <PhysicsWorld
-            mode={mode}
-            resetVersion={resetVersion}
-            debug={debugPhysics}
-            virtualInputRef={virtualInputRef}
-            onZoneEnter={onZoneEnter}
-            onZoneExit={onZoneExit}
-          />
+          <DebugOverlay />
         </Suspense>
-        <SceneAssets
-          key={assetVersion}
-          report={report}
-          focus={focus}
-          hovered={hovered}
-          onSelect={onFocus}
-          onHover={setHovered}
-        />
-        {mode === "orbit" && (
-          <CameraControls
-            resetVersion={resetVersion}
-            focus={focus}
-            onFocus={onFocus}
-            onSettled={settle}
-          />
-        )}
-        <ZoneLabelProjection labels={labels} visible={arrived} />
-      </Canvas>
-      <div
-        className={`asset-feedback ${assetsReady ? "sr-only" : ""}`}
-        aria-live="polite"
-        data-loading-progress={progressPercent}
-      >
-        {failedAssets.length ? (
-          <>
-            <p>
-              Algunos elementos no se pudieron cargar. Puedes seguir explorando
-              o <a href="#lista">consultar el portafolio en lista</a>.
-            </p>
-            <button
-              onClick={() => {
-                clearFailedModels(failedAssets.map((asset) => asset.id));
-                setAssetStates(initialAssetStates());
-                setAssetVersion((value) => value + 1);
-              }}
-            >
-              Reintentar carga
-            </button>
-          </>
-        ) : assetsReady ? (
-          <p>El mundo está listo.</p>
-        ) : (
-          <div className="loading-progress">
-            <p>Cargando detalles del mundo… {progressPercent}%</p>
-            <div
-              className="loading-bar"
-              role="progressbar"
-              aria-label="Progreso de carga del mundo 3D"
-              aria-valuenow={progressPercent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <span style={{ width: `${progressPercent}%` }} />
-            </div>
-          </div>
-        )}
-      </div>
+      )}
+
+      <LoadingStatus
+        assetsReady={assetsReady}
+        failedAssets={failedAssets}
+        onRetry={handleRetry}
+      />
       <ul className="sr-only" aria-label="Estado de los elementos del mundo">
         {ASSETS.map((asset) => (
           <li

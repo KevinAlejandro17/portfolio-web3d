@@ -2281,3 +2281,117 @@ figcaption {
 .scene-legend li a > span {
   flex-shrink: 0;
 }
+
+/* Lazy Debug Tools (?debug=1): native R3F telemetry & Leva inspector */
+.debug-panel-stack {
+  position: absolute;
+  right: 28px;
+  top: 176px;
+  z-index: 15;
+  display: grid;
+  gap: 10px;
+  width: 268px;
+  max-width: calc(100vw - 32px);
+  pointer-events: auto;
+}
+.debug-perf-panel {
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  box-shadow: var(--glass-shadow);
+  color: var(--ink-strong);
+}
+.debug-perf-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.debug-perf-panel header span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+}
+.debug-close-btn {
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+.debug-perf-panel dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 6px;
+  margin: 0;
+}
+.debug-perf-panel dl div {
+  display: grid;
+  gap: 1px;
+}
+.debug-perf-panel dt {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.debug-perf-panel dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
+}
+.debug-quality-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+.debug-quality-row button {
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fffdf5;
+  font-size: 10px;
+  font-weight: 600;
+}
+.debug-leva-host {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--glass-shadow);
+}
+@media (max-width: 750px) {
+  .debug-panel-stack {
+    right: 14px;
+    top: auto;
+    bottom: 240px;
+    width: 240px;
+  }
+  .toolbar-controls .debug-toggle {
+    grid-column: auto;
+    justify-self: stretch;
+  }
+}

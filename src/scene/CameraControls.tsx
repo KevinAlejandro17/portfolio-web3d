@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import { OrbitControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Spherical, Vector3 } from "three";
-import { prefersReducedMotion, type ZoneId } from "./world";
 import {
   CAMERA_KEYS,
   FOCUS_LIMITS,
@@ -13,6 +12,8 @@ import {
   overviewTarget,
   zoneView,
 } from "./navigation";
+import { usePortfolioStore } from "./store";
+import { prefersReducedMotion } from "./world";
 
 interface Flight {
   fromTarget: Vector3;
@@ -36,23 +37,21 @@ const step = new Spherical();
  * moving target instead of jumping. Pointer or wheel input cancels a flight.
  */
 export default function CameraControls({
-  resetVersion,
-  focus,
-  onFocus,
   onSettled,
 }: {
-  resetVersion: number;
-  focus: ZoneId | null;
-  onFocus: (zone: ZoneId | null) => void;
   onSettled: () => void;
 }) {
+  const resetVersion = usePortfolioStore((s) => s.resetVersion);
+  const focus = usePortfolioStore((s) => s.focus);
+  const setFocus = usePortfolioStore((s) => s.setFocus);
+
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const flight = useRef<Flight | null>(null);
   const started = useRef(false);
   const focusRef = useRef(focus);
-  const onFocusRef = useRef(onFocus);
+  const onFocusRef = useRef(setFocus);
   focusRef.current = focus;
-  onFocusRef.current = onFocus;
+  onFocusRef.current = setFocus;
   const { camera, gl, size, invalidate } = useThree();
   const portrait = size.width < size.height;
   const limits = focus ? FOCUS_LIMITS : LIMITS;

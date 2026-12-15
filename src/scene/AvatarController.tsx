@@ -1,24 +1,52 @@
-import { useEffect, useRef, useState, Suspense, type MutableRefObject } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useKeyboardControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
-  RigidBody,
   CapsuleCollider,
+  RigidBody,
   useBeforePhysicsStep,
   useRapier,
   type RapierRigidBody,
 } from "@react-three/rapier";
 import { Group, MathUtils, Vector3 } from "three";
-import { AVATAR, COLLISION_GROUPS, SPAWN } from "./physics";
 import {
-  bindMovementInput,
-  isSprintActive,
-  relativeMovementVector,
-  yawDeltaFromKeys,
+  isAvatarControlKey,
+  relativeMovementFromControls,
+  yawDeltaFromControls,
   type AvatarAnimation,
-  type CameraMode,
-  type VirtualControlState,
+  type AvatarControlName,
+  type AvatarControlsState,
 } from "./input";
+import { AVATAR, COLLISION_GROUPS, SPAWN } from "./physics";
 import { VisitorModel } from "./SceneAssets";
+import { usePortfolioStore } from "./store";
+
+const IDLE_CONTROLS: AvatarControlsState = {
+  forward: false,
+  backward: false,
+  left: false,
+  right: false,
+  jump: false,
+  sprint: false,
+  rotateLeft: false,
+  rotateRight: false,
+};
+
+const CODE_TO_CONTROL: Record<string, AvatarControlName> = {
+  KeyW: "forward",
+  ArrowUp: "forward",
+  KeyS: "backward",
+  ArrowDown: "backward",
+  KeyA: "left",
+  ArrowLeft: "left",
+  KeyD: "right",
+  ArrowRight: "right",
+  Space: "jump",
+  ShiftLeft: "sprint",
+  ShiftRight: "sprint",
+  KeyQ: "rotateLeft",
+  KeyE: "rotateRight",
+};
 
 const defaultCameraConfig = (portrait: boolean) => {
   const horiz = portrait ? 7 : 5;
@@ -30,18 +58,18 @@ const defaultCameraConfig = (portrait: boolean) => {
 };
 
 /** Velocity is metres/second; Rapier owns the fixed 60 Hz integration and vertical gravity. */
-export default function AvatarController({
-  mode,
-  resetVersion,
-  virtualInputRef,
-}: {
-  mode: CameraMode;
-  resetVersion: number;
-  virtualInputRef: MutableRefObject<VirtualControlState>;
-}) {
+export default function AvatarController() {
+  const mode = usePortfolioStore((s) => s.mode);
+  const resetVersion = usePortfolioStore((s) => s.resetVersion);
+  const virtualInput = usePortfolioStore((s) => s.virtualInput);
+  const setStoreAnimation = usePortfolioStore((s) => s.setAvatarAnimation);
+
   const body = useRef<RapierRigidBody>(null);
   const visual = useRef<Group>(null);
-  const keys = useRef(new Set<string>());
+  const pausedByBlurRef = useRef(false);
+  const staleKeysRef = useRef<Set<AvatarControlName>>(new Set());
+  const [subscribeKeys, getKeys] = useKeyboardControls<AvatarControlName>();
+
   const { camera, gl, size } = useThree();
   const { rapier, world } = useRapier();
   const portrait = size.width < size.height;
@@ -61,15 +89,51 @@ export default function AvatarController({
   const animationRef = useRef<AvatarAnimation>("Idle");
   const [animation, setAnimation] = useState<AvatarAnimation>("Idle");
 
-  const syncAnimation = (next: AvatarAnimation) => {
-    if (gl.domElement.dataset.avatarAnimation !== next) {
-      gl.domElement.dataset.avatarAnimation = next;
+  const syncAnimation = useCallback(
+    (next: AvatarAnimation) => {
+      if (gl.domElement.dataset.avatarAnimation !== next) {
+        gl.domElement.dataset.avatarAnimation = next;
+      }
+      if (animationRef.current !== next) {
+        animationRef.current = next;
+        setAnimation(next);
+        setStoreAnimation(next);
+      }
+    },
+    [gl, setStoreAnimation],
+  );
+
+  const readEffectiveControls = useCallback((): AvatarControlsState => {
+    const canvas = gl.domElement;
+    if (
+      mode !== "third-person" ||
+      document.hidden ||
+      pausedByBlurRef.current ||
+      document.activeElement !== canvas
+    ) {
+      return IDLE_CONTROLS;
     }
-    if (animationRef.current !== next) {
-      animationRef.current = next;
-      setAnimation(next);
-    }
-  };
+    const raw = getKeys();
+    if (staleKeysRef.current.size === 0) return raw;
+    return {
+      forward: raw.forward && !staleKeysRef.current.has("forward"),
+      backward: raw.backward && !staleKeysRef.current.has("backward"),
+      left: raw.left && !staleKeysRef.current.has("left"),
+      right: raw.right && !staleKeysRef.current.has("right"),
+      jump: raw.jump && !staleKeysRef.current.has("jump"),
+      sprint: raw.sprint && !staleKeysRef.current.has("sprint"),
+      rotateLeft: raw.rotateLeft && !staleKeysRef.current.has("rotateLeft"),
+      rotateRight: raw.rotateRight && !staleKeysRef.current.has("rotateRight"),
+    };
+  }, [gl, mode, getKeys]);
+
+  useEffect(() => {
+    return subscribeKeys((state) => {
+      for (const key of staleKeysRef.current) {
+        if (!state[key]) staleKeysRef.current.delete(key);
+      }
+    });
+  }, [subscribeKeys]);
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -77,24 +141,57 @@ export default function AvatarController({
     if (!canvas.dataset.avatarAnimation) {
       canvas.dataset.avatarAnimation = "Idle";
     }
+
+    const markStaleAndPause = () => {
+      pausedByBlurRef.current = true;
+      const current = getKeys();
+      (Object.keys(current) as AvatarControlName[]).forEach((name) => {
+        if (current[name]) staleKeysRef.current.add(name);
+      });
+    };
+
     if (mode !== "third-person") {
-      keys.current.clear();
-      virtualInputRef.current.moveX = 0;
-      virtualInputRef.current.moveZ = 0;
-      virtualInputRef.current.jumpQueued = false;
+      markStaleAndPause();
+      virtualInput.moveX = 0;
+      virtualInput.moveZ = 0;
+      virtualInput.jumpQueued = false;
       syncAnimation("Idle");
       return;
     }
+
     canvas.tabIndex = 0;
     canvas.setAttribute(
       "aria-label",
       "Mover avatar. Usa WASD o flechas para caminar, Shift para correr, Espacio para saltar y Q, E o arrastra para girar la cámara.",
     );
     canvas.setAttribute("aria-describedby", "camera-help");
-    const unbindKeys = bindMovementInput(canvas, keys.current);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.target !== canvas ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        !isAvatarControlKey(event.code)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      pausedByBlurRef.current = false;
+      const ctrl = CODE_TO_CONTROL[event.code];
+      if (ctrl) staleKeysRef.current.delete(ctrl);
+    };
+    const onCanvasFocus = () => {
+      pausedByBlurRef.current = false;
+    };
+    const onVisibility = () => {
+      if (document.hidden) markStaleAndPause();
+    };
 
     let activePointer: { id: number; x: number; y: number } | null = null;
     const onPointerDown = (event: PointerEvent) => {
+      canvas.focus({ preventScroll: true });
+      pausedByBlurRef.current = false;
       if (event.pointerType === "mouse" && event.button !== 0) return;
       activePointer = {
         id: event.pointerId,
@@ -127,6 +224,11 @@ export default function AvatarController({
       );
     };
 
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("blur", markStaleAndPause);
+    document.addEventListener("visibilitychange", onVisibility);
+    canvas.addEventListener("blur", markStaleAndPause);
+    canvas.addEventListener("focus", onCanvasFocus);
     canvas.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", endDrag);
@@ -134,14 +236,19 @@ export default function AvatarController({
     canvas.addEventListener("wheel", onWheel, { passive: false });
 
     return () => {
-      unbindKeys();
+      markStaleAndPause();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("blur", markStaleAndPause);
+      document.removeEventListener("visibilitychange", onVisibility);
+      canvas.removeEventListener("blur", markStaleAndPause);
+      canvas.removeEventListener("focus", onCanvasFocus);
       canvas.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", endDrag);
       window.removeEventListener("pointercancel", endDrag);
       canvas.removeEventListener("wheel", onWheel);
     };
-  }, [gl, mode, virtualInputRef]);
+  }, [gl, mode, virtualInput, getKeys, syncAnimation]);
 
   useEffect(() => {
     const cfg = defaultCameraConfig(portrait);
@@ -151,10 +258,11 @@ export default function AvatarController({
   }, [mode, portrait, resetVersion]);
 
   useEffect(() => {
-    keys.current.clear();
-    virtualInputRef.current.moveX = 0;
-    virtualInputRef.current.moveZ = 0;
-    virtualInputRef.current.jumpQueued = false;
+    pausedByBlurRef.current = false;
+    staleKeysRef.current.clear();
+    virtualInput.moveX = 0;
+    virtualInput.moveZ = 0;
+    virtualInput.jumpQueued = false;
     jumpCooldownRef.current = 0;
     jumpActiveRef.current = false;
     body.current?.setTranslation(
@@ -164,7 +272,7 @@ export default function AvatarController({
     body.current?.setLinvel({ x: 0, y: 0, z: 0 }, true);
     if (visual.current) visual.current.rotation.y = 0;
     syncAnimation("Idle");
-  }, [resetVersion]);
+  }, [resetVersion, virtualInput, syncAnimation]);
 
   useBeforePhysicsStep(() => {
     const avatar = body.current;
@@ -205,11 +313,11 @@ export default function AvatarController({
       Math.abs(linvel.y) < 1.35;
     groundedRef.current = grounded;
 
-    const virtualInput = virtualInputRef.current;
-    const sprinting = isSprintActive(keys.current, virtualInput);
+    const controls = readEffectiveControls();
+    const sprinting = controls.sprint || Boolean(virtualInput.sprint);
     const activeSpeed = sprinting ? AVATAR.sprintSpeed : AVATAR.speed;
-    const velocity = relativeMovementVector(
-      keys.current,
+    const velocity = relativeMovementFromControls(
+      controls,
       yawRef.current,
       activeSpeed,
       virtualInput,
@@ -217,7 +325,7 @@ export default function AvatarController({
 
     avatar.setLinvel({ x: velocity.x, y: linvel.y, z: velocity.z }, true);
 
-    const wantsJump = keys.current.has("Space") || virtualInput.jumpQueued;
+    const wantsJump = controls.jump || virtualInput.jumpQueued;
     if (wantsJump) virtualInput.jumpQueued = false;
 
     if (wantsJump && grounded && jumpCooldownRef.current <= 0) {
@@ -252,7 +360,7 @@ export default function AvatarController({
     if (!avatar) return;
     const clampedDelta = Math.min(delta, 0.1);
     if (mode === "third-person") {
-      const yawDelta = yawDeltaFromKeys(keys.current);
+      const yawDelta = yawDeltaFromControls(readEffectiveControls());
       if (yawDelta !== 0) {
         yawRef.current += yawDelta * 2.1 * clampedDelta;
       }

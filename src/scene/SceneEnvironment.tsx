@@ -1,5 +1,6 @@
 import {
   Component,
+  memo,
   Suspense,
   useEffect,
   useLayoutEffect,
@@ -10,6 +11,7 @@ import {
 import {
   Cloud,
   Clouds,
+  ContactShadows,
   Environment,
   Sky,
   Sparkles,
@@ -28,10 +30,13 @@ import {
   Points,
   RectAreaLight as ThreeRectAreaLight,
   SphereGeometry,
+  type SpotLight,
 } from "three";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { CLOUD_TEXTURE_URL, ENV_HDR_URLS } from "./assets";
+import { sceneLightRefs } from "./debugRefs";
 import { LIGHTING_PRESETS, type LightingPreset } from "./lighting";
+import { usePortfolioStore } from "./store";
 import { ZONES, prefersReducedMotion, type ZoneId } from "./world";
 
 let rectAreaUniformsInitialized = false;
@@ -62,6 +67,35 @@ class EnvironmentErrorBoundary extends Component<
     return this.state.failed ? null : this.props.children;
   }
 }
+
+/**
+ * Baked one-shot contact shadows (`frames={1}`, `resolution={256}`) under the plaza and
+ * the 4 static pavilions.
+ *
+ * BakeShadows evaluation: `<BakeShadows />` sets `gl.shadowMap.autoUpdate = false`, which would
+ * freeze the real-time shadow of the third-person avatar, the dynamic plaza spheres, and the
+ * kinematic compass dais (and could bake incomplete geometry while lazy `PhysicsWorld` loads).
+ * Keeping `gl.shadowMap.autoUpdate = true` paired with memoized `<ContactShadows frames={1} />`
+ * preserves dynamic shadows for moving actors while keeping static contact occlusion cheap under SwiftShader.
+ */
+export const StaticContactShadows = memo(function StaticContactShadows() {
+  return (
+    <group name="static-contact-shadows" ref={skipRaycast}>
+      <ContactShadows
+        ref={skipRaycast}
+        position={[0, 0.094, 0]}
+        scale={[22, 18]}
+        frames={1}
+        resolution={256}
+        far={3.8}
+        blur={1.8}
+        opacity={0.32}
+        color="#193b36"
+        smooth={false}
+      />
+    </group>
+  );
+});
 
 /** Vertical gradient dome: pairs with <Sky> in daylight and frames <Stars> in evening. */
 function SkyDome({
@@ -142,12 +176,12 @@ function AtmosphereClouds({ preset }: { preset: LightingPreset }) {
       }}
       name="clouds"
     >
-      <Clouds texture={CLOUD_TEXTURE_URL} limit={30} frustumCulled={false}>
+      <Clouds ref={skipRaycast} texture={CLOUD_TEXTURE_URL} limit={24} frustumCulled={false}>
         {CLOUD_CLUSTERS.map((cluster) => (
           <Cloud
             key={cluster.seed}
             seed={cluster.seed}
-            segments={5}
+            segments={4}
             position={cluster.position}
             bounds={cluster.bounds}
             scale={cluster.scale}
@@ -214,7 +248,7 @@ function FocusSpotLight({
   baseIntensity: number;
 }) {
   const target = useMemo(() => new Object3D(), []);
-  const spotRef = useRef<{ position: Object3D["position"] } | null>(null);
+  const spotRef = useRef<SpotLight | null>(null);
   const focusedZone = ZONES.find((zone) => zone.id === focus) ?? null;
 
   const targetGoal = useMemo<[number, number, number]>(
@@ -267,7 +301,10 @@ function FocusSpotLight({
     <>
       <primitive object={target} />
       <spotLight
-        ref={spotRef as never}
+        ref={(node) => {
+          spotRef.current = node;
+          sceneLightRefs.focusSpot.current = node;
+        }}
         position={[0, 10.2, 3.0]}
         target={target}
         color={beamColor}
@@ -313,20 +350,33 @@ function GalleryScreenAreaLight({
 }
 
 export default function SceneEnvironment({
-  preset = "daylight",
-  focus = null,
+  assetsReady = false,
 }: {
-  preset?: LightingPreset;
-  focus?: ZoneId | null;
+  assetsReady?: boolean;
 }) {
+  const preset = usePortfolioStore((s) => s.lighting);
+  const focus = usePortfolioStore((s) => s.focus);
+  const quality = usePortfolioStore((s) => s.quality);
+  const debugOverrides = usePortfolioStore((s) => s.debugOverrides);
+
   const light = LIGHTING_PRESETS[preset];
   const reducedMotion = prefersReducedMotion();
 
-  // Preload alternate local HDRI lazily once the 3D scene mounts so preset switching is instant.
+  const ambientIntensity = debugOverrides?.ambient ?? light.ambient;
+  const sunIntensity = debugOverrides?.sunIntensity ?? light.sun;
+  const environmentIntensity =
+    debugOverrides?.environmentIntensity ?? light.environmentIntensity;
+  const plazaBeacon = debugOverrides?.plazaBeacon ?? light.plazaBeacon;
+  const fogNear = debugOverrides?.fogNear ?? 75;
+  const fogFar = debugOverrides?.fogFar ?? 190;
+  const shadowSize = quality === "low" ? 512 : light.shadowSize;
+
+  // Preload alternate local HDRI lazily after initial assets are ready so preset switching stays instant without delaying startup.
   useEffect(() => {
+    if (!assetsReady) return;
     useEnvironment.preload({ files: ENV_HDR_URLS.daylight });
     useEnvironment.preload({ files: ENV_HDR_URLS.evening });
-  }, []);
+  }, [assetsReady]);
 
   const pavilionSpots = useMemo(
     () =>
@@ -360,7 +410,7 @@ export default function SceneEnvironment({
         <Suspense fallback={null}>
           <Environment
             files={ENV_HDR_URLS[preset]}
-            environmentIntensity={light.environmentIntensity}
+            environmentIntensity={environmentIntensity}
           />
         </Suspense>
       </EnvironmentErrorBoundary>
@@ -390,7 +440,7 @@ export default function SceneEnvironment({
           <Stars
             radius={95}
             depth={45}
-            count={3200}
+            count={quality === "low" ? 1400 : 3200}
             factor={5.2}
             saturation={0.35}
             fade
@@ -399,17 +449,18 @@ export default function SceneEnvironment({
         </group>
       )}
 
-      <fog attach="fog" args={[light.horizon, 75, 190]} />
-      <ambientLight intensity={light.ambient} />
+      <fog attach="fog" args={[light.horizon, fogNear, fogFar]} />
+      <ambientLight intensity={ambientIntensity} />
       <hemisphereLight
         args={[light.hemisphereSky, light.hemisphereGround, light.hemisphere]}
       />
       <directionalLight
+        ref={sceneLightRefs.sun}
         position={light.sunPosition}
         color={light.sunColor}
-        intensity={light.sun}
+        intensity={sunIntensity}
         castShadow
-        shadow-mapSize={[light.shadowSize, light.shadowSize]}
+        shadow-mapSize={[shadowSize, shadowSize]}
         shadow-camera-left={-light.shadowExtent}
         shadow-camera-right={light.shadowExtent}
         shadow-camera-top={light.shadowExtent}
@@ -445,9 +496,10 @@ export default function SceneEnvironment({
 
       {/* Central lighthouse crystal glow */}
       <pointLight
+        ref={sceneLightRefs.beaconPoint}
         position={[0, 3.3, 0]}
         color="#ffdba8"
-        intensity={light.plazaBeacon}
+        intensity={plazaBeacon}
         distance={16}
         decay={2}
       />
@@ -458,12 +510,14 @@ export default function SceneEnvironment({
         color={light.rectAreaColor}
       />
 
-      <Suspense fallback={null}>
-        <AtmosphereClouds preset={preset} />
-      </Suspense>
+      {quality === "high" && (
+        <Suspense fallback={null}>
+          <AtmosphereClouds preset={preset} />
+        </Suspense>
+      )}
       <group ref={skipRaycast}>
         <Sparkles
-          count={32}
+          count={quality === "low" ? 12 : 32}
           scale={[28, 7, 24]}
           position={[0, 3.4, 0]}
           size={2.6}
@@ -473,6 +527,7 @@ export default function SceneEnvironment({
           noise={0.7}
         />
       </group>
+      {assetsReady && quality === "high" && <StaticContactShadows />}
     </>
   );
 }

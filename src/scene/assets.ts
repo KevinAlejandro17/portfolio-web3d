@@ -39,10 +39,16 @@ export const ENV_HDR_URLS = {
 } as const;
 export const MATCAP_URL = "/assets/textures/copper-matcap.png";
 export const BAKED_LIGHTMAP_URL = "/assets/textures/baked-lightmap.png";
+export const STONE_COLOR_URL = "/assets/textures/stone-color.png";
+export const STONE_NORMAL_URL = "/assets/textures/stone-normal.png";
+export const STONE_ROUGHNESS_URL = "/assets/textures/stone-roughness.png";
+export const STONE_OCCLUSION_URL = "/assets/textures/stone-occlusion.png";
 export const STONE_DISPLACEMENT_URL = "/assets/textures/stone-displacement.png";
 export const CLOUD_TEXTURE_URL = "/assets/textures/cloud.png";
 export const PROJECT_PREVIEW_URL = "/assets/textures/project-preview.png";
 export const PORTAL_EMBLEM_URL = "/assets/icons/portal-emblem.svg";
+export const PLAZA_AUDIO_URL = "/assets/media/plaza-chime.wav";
+export const PORTFOLIO_VIDEO_URL = "/assets/media/portfolio-demo.webm";
 export const FONT_3D_URL = "/fonts/droid-sans-bold.typeface.json";
 export const FONT_SDF_URL = "/fonts/ibm-plex-sans-500.woff";
 export const FONT_SDF_BOLD_URL = "/fonts/ibm-plex-sans-600.woff";

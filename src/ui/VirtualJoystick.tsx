@@ -1,28 +1,24 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import type { VirtualControlState } from "../scene/input";
+import { useEffect, useRef, useState } from "react";
+import { usePortfolioStore } from "../scene/store";
 
 const MAX_RADIUS = 30;
 const DEADZONE = 0.12;
 
-export default function VirtualJoystick({
-  virtualInputRef,
-}: {
-  virtualInputRef: MutableRefObject<VirtualControlState>;
-}) {
+export default function VirtualJoystick() {
+  const virtualInput = usePortfolioStore((s) => s.virtualInput);
   const padRef = useRef<HTMLDivElement>(null);
   const pointerIdRef = useRef<number | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const [sprinting, setSprinting] = useState(false);
 
   useEffect(() => {
-    const ref = virtualInputRef.current;
     return () => {
-      ref.moveX = 0;
-      ref.moveZ = 0;
-      ref.sprint = false;
-      ref.jumpQueued = false;
+      virtualInput.moveX = 0;
+      virtualInput.moveZ = 0;
+      virtualInput.sprint = false;
+      virtualInput.jumpQueued = false;
     };
-  }, [virtualInputRef]);
+  }, [virtualInput]);
 
   const updateStick = (clientX: number, clientY: number) => {
     const pad = padRef.current;
@@ -42,31 +38,31 @@ export default function VirtualJoystick({
     const ny = dy / MAX_RADIUS;
     const mag = Math.hypot(nx, ny);
     if (mag < DEADZONE) {
-      virtualInputRef.current.moveX = 0;
-      virtualInputRef.current.moveZ = 0;
+      virtualInput.moveX = 0;
+      virtualInput.moveZ = 0;
     } else {
-      virtualInputRef.current.moveX = nx;
-      virtualInputRef.current.moveZ = ny;
+      virtualInput.moveX = nx;
+      virtualInput.moveZ = ny;
     }
   };
 
   const resetStick = () => {
     pointerIdRef.current = null;
     setKnob({ x: 0, y: 0 });
-    virtualInputRef.current.moveX = 0;
-    virtualInputRef.current.moveZ = 0;
+    virtualInput.moveX = 0;
+    virtualInput.moveZ = 0;
   };
 
   const toggleSprint = () => {
     setSprinting((prev) => {
       const next = !prev;
-      virtualInputRef.current.sprint = next;
+      virtualInput.sprint = next;
       return next;
     });
   };
 
   const triggerJump = () => {
-    virtualInputRef.current.jumpQueued = true;
+    virtualInput.jumpQueued = true;
   };
 
   return (

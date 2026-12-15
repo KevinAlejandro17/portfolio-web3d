@@ -75,6 +75,45 @@ for (const envName of ["daylight.hdr", "evening.hdr"]) {
   });
 }
 
+// 1c. Validate local 3D multimedia assets (WAV audio + WebM video)
+const mediaReports = [];
+{
+  const wavPath = path.resolve("public/assets/media/plaza-chime.wav");
+  const wavBuf = await readFile(wavPath);
+  assert.ok(wavBuf.length > 44, "plaza-chime.wav: file too small");
+  assert.equal(wavBuf.subarray(0, 4).toString("ascii"), "RIFF", "plaza-chime.wav: invalid RIFF header");
+  assert.equal(wavBuf.subarray(8, 12).toString("ascii"), "WAVE", "plaza-chime.wav: invalid WAVE header");
+  assert.equal(wavBuf.readUInt16LE(20), 1, "plaza-chime.wav: must be PCM");
+  const sampleRate = wavBuf.readUInt32LE(24);
+  const channels = wavBuf.readUInt16LE(22);
+  const bitsPerSample = wavBuf.readUInt16LE(34);
+  const dataBytes = wavBuf.readUInt32LE(40);
+  const durationSec = dataBytes / (sampleRate * channels * (bitsPerSample / 8));
+  assert.ok(durationSec >= 1.5 && durationSec <= 10, `plaza-chime.wav: unexpected duration ${durationSec}s`);
+  mediaReports.push({
+    file: "media/plaza-chime.wav",
+    format: "pcm-wav",
+    sampleRate,
+    channels,
+    durationSec: Number(durationSec.toFixed(2)),
+    bytes: wavBuf.length,
+  });
+
+  const webmPath = path.resolve("public/assets/media/portfolio-demo.webm");
+  const webmBuf = await readFile(webmPath);
+  assert.ok(webmBuf.length > 1024 && webmBuf.length < 2 * 1024 * 1024, "portfolio-demo.webm: unexpected byte size");
+  assert.equal(webmBuf[0], 0x1a, "portfolio-demo.webm: missing EBML magic");
+  assert.equal(webmBuf[1], 0x45);
+  assert.equal(webmBuf[2], 0xdf);
+  assert.equal(webmBuf[3], 0xa3);
+  assert.ok(webmBuf.subarray(0, 128).toString("ascii").includes("webm"), "portfolio-demo.webm: missing webm DocType");
+  mediaReports.push({
+    file: "media/portfolio-demo.webm",
+    format: "webm-vp8",
+    bytes: webmBuf.length,
+  });
+}
+
 const manifest = JSON.parse(
   await readFile("public/assets/manifest.json", "utf8"),
 );
@@ -365,13 +404,14 @@ for (const asset of manifest.assets) {
 
 await writeFile(
   "work/asset-validation.json",
-  JSON.stringify({ environments: envReports, textures: textureReports, assets: reports }, null, 2),
+  JSON.stringify({ environments: envReports, media: mediaReports, textures: textureReports, assets: reports }, null, 2),
 );
 
 console.log(
   JSON.stringify(
     {
       environments: envReports,
+      media: mediaReports,
       textures: textureReports,
       assets: reports.map(
         ({ id, bytes, uncompressedBytes, triangles, quads, skinJoints, animations, bounds, validation }) => ({

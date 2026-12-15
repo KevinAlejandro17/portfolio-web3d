@@ -1,14 +1,9 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type MutableRefObject,
-} from "react";
-import type { CameraMode, VirtualControlState } from "../scene/input";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { CameraMode } from "../scene/input";
 import type { LightingPreset } from "../scene/lighting";
-import Icon from "./Icon";
+import { usePortfolioStore } from "../scene/store";
 import { ZONES, type ZoneId } from "../scene/world";
+import Icon from "./Icon";
 import { ZONE_DESTINATIONS } from "./routes";
 import SiteNavigation from "./SiteNavigation";
 import VirtualJoystick from "./VirtualJoystick";
@@ -70,7 +65,15 @@ function Tour({
             onClick={onLeave}
             aria-label="Salir del recorrido y volver a la vista general"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden="true"
+            >
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
@@ -114,37 +117,28 @@ function Tour({
   );
 }
 
-export default function SceneOverlay({
-  focus,
-  onFocus,
-  nearbyZone = null,
-  onBack,
-  onReset,
-  mode,
-  onModeChange,
-  lighting,
-  onLightingChange,
-  debugPhysics = false,
-  onToggleDebugPhysics,
-  virtualInputRef,
-}: {
-  focus: ZoneId | null;
-  onFocus: (zone: ZoneId | null) => void;
-  nearbyZone?: ZoneId | null;
-  onBack: () => void;
-  onReset: () => void;
-  mode: CameraMode;
-  onModeChange: (mode: CameraMode) => void;
-  lighting: LightingPreset;
-  onLightingChange: (preset: LightingPreset) => void;
-  debugPhysics?: boolean;
-  onToggleDebugPhysics?: () => void;
-  virtualInputRef?: MutableRefObject<VirtualControlState>;
-}) {
+export default function SceneOverlay({ onBack }: { onBack: () => void }) {
+  const mode = usePortfolioStore((s) => s.mode);
+  const lighting = usePortfolioStore((s) => s.lighting);
+  const focus = usePortfolioStore((s) => s.focus);
+  const nearbyZone = usePortfolioStore((s) => s.nearbyZone);
+  const debugPhysics = usePortfolioStore((s) => s.debugPhysics);
+  const debugMode = usePortfolioStore((s) => s.debugMode);
+  const muted = usePortfolioStore((s) => s.muted);
+
+  const setMode = usePortfolioStore((s) => s.setMode);
+  const setLighting = usePortfolioStore((s) => s.setLighting);
+  const setFocus = usePortfolioStore((s) => s.setFocus);
+  const toggleDebugPhysics = usePortfolioStore((s) => s.toggleDebugPhysics);
+  const setDebugMode = usePortfolioStore((s) => s.setDebugMode);
+  const toggleMuted = usePortfolioStore((s) => s.toggleMuted);
+  const resetWorld = usePortfolioStore((s) => s.resetWorld);
+
   const title = useRef<HTMLHeadingElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const active = ZONES.find((zone) => zone.id === focus);
   const nearby = ZONES.find((zone) => zone.id === nearbyZone);
+
   useEffect(() => {
     document.title = "El mundo de Kevin · Portafolio 3D";
     title.current?.focus();
@@ -161,6 +155,7 @@ export default function SceneOverlay({
         `Llegaste a la zona ${nearby.number}: ${nearby.label}. Puedes entrar o seguir explorando.`,
       );
   }, [nearby]);
+
   return (
     <>
       <header className="scene-header">
@@ -211,16 +206,14 @@ export default function SceneOverlay({
           </a>
         </aside>
       )}
-      {mode === "third-person" && virtualInputRef && (
-        <VirtualJoystick virtualInputRef={virtualInputRef} />
-      )}
+      {mode === "third-person" && <VirtualJoystick />}
       <div className="scene-toolbar">
         <div className="toolbar-controls">
           <label className="camera-mode">
             Cámara
             <select
               value={mode}
-              onChange={(event) => onModeChange(event.target.value as CameraMode)}
+              onChange={(event) => setMode(event.target.value as CameraMode)}
               aria-label="Modo de cámara"
             >
               <option value="orbit">Orbital</option>
@@ -232,7 +225,7 @@ export default function SceneOverlay({
             <select
               value={lighting}
               onChange={(event) =>
-                onLightingChange(event.target.value as LightingPreset)
+                setLighting(event.target.value as LightingPreset)
               }
               aria-label="Ambiente de luz"
             >
@@ -240,14 +233,39 @@ export default function SceneOverlay({
               <option value="evening">Atardecer</option>
             </select>
           </label>
-          {onToggleDebugPhysics && (
+          <button
+            type="button"
+            className={`debug-toggle${!muted ? " is-active" : ""}`}
+            aria-pressed={!muted}
+            data-audio-toggle="true"
+            onClick={() => {
+              const nextMuted = !muted;
+              toggleMuted();
+              setAnnouncement(
+                nextMuted
+                  ? "Sonido espacial silenciado."
+                  : "Sonido espacial activado.",
+              );
+            }}
+          >
+            {muted ? "Sonido" : "Silenciar"}
+          </button>
+          <button
+            type="button"
+            className={`debug-toggle${debugPhysics ? " is-active" : ""}`}
+            aria-pressed={debugPhysics}
+            onClick={toggleDebugPhysics}
+          >
+            Ver colliders
+          </button>
+          {import.meta.env.DEV && (
             <button
               type="button"
-              className={`debug-toggle${debugPhysics ? " is-active" : ""}`}
-              aria-pressed={debugPhysics}
-              onClick={onToggleDebugPhysics}
+              className={`debug-toggle${debugMode ? " is-active" : ""}`}
+              aria-pressed={debugMode}
+              onClick={() => setDebugMode(!debugMode)}
             >
-              Ver colliders
+              Debug 3D
             </button>
           )}
         </div>
@@ -258,7 +276,10 @@ export default function SceneOverlay({
             {mode === "orbit" ? (
               <>
                 <span>Arrastra para girar · Rueda o dos dedos para zoom.</span>
-                <span>Toca una zona para acercarte; Escape vuelve a la vista general.</span>
+                <span>
+                  Toca una zona para acercarte; doble clic abre la sección;
+                  clic derecho enfoca; Escape vuelve a la vista general.
+                </span>
                 <span>Teclado: enfoca el mundo y usa flechas, +/− e Inicio.</span>
               </>
             ) : (
@@ -277,16 +298,16 @@ export default function SceneOverlay({
         </details>
         <Tour
           focus={focus}
-          onFocus={onFocus}
+          onFocus={setFocus}
           onLeave={() => {
-            onFocus(null);
+            setFocus(null);
             setAnnouncement("Vista general.");
           }}
         />
         <button
           className="quiet-button"
           onClick={() => {
-            onReset();
+            resetWorld();
             setAnnouncement("Vista inicial restablecida.");
           }}
         >

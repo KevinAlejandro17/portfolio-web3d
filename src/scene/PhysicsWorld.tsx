@@ -1,19 +1,15 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  type MutableRefObject,
-} from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import {
-  Physics,
-  RigidBody,
+  BallCollider,
   CuboidCollider,
   CylinderCollider,
-  BallCollider,
+  Physics,
+  RigidBody,
   type RapierRigidBody,
 } from "@react-three/rapier";
 import { Quaternion, Vector3 } from "three";
+import AvatarController from "./AvatarController";
 import {
   BOUNDARIES,
   COLLISION_GROUPS,
@@ -27,10 +23,9 @@ import {
   ZONE_SENSORS,
   type DynamicPlazaProp,
 } from "./physics";
-import AvatarController from "./AvatarController";
-import type { CameraMode, VirtualControlState } from "./input";
-import { prefersReducedMotion, type ZoneId } from "./world";
+import { usePortfolioStore } from "./store";
 import { setCanvasCursor } from "./useInteraction";
+import { prefersReducedMotion } from "./world";
 
 const UP_AXIS = new Vector3(0, 1, 0);
 
@@ -273,21 +268,14 @@ function KinematicCompassPlatform() {
   );
 }
 
-export default function PhysicsWorld({
-  mode,
-  resetVersion,
-  debug = false,
-  virtualInputRef,
-  onZoneEnter,
-  onZoneExit,
-}: {
-  mode: CameraMode;
-  resetVersion: number;
-  debug?: boolean;
-  virtualInputRef: MutableRefObject<VirtualControlState>;
-  onZoneEnter?: (zone: ZoneId) => void;
-  onZoneExit?: (zone: ZoneId) => void;
-}) {
+export default function PhysicsWorld() {
+  const resetVersion = usePortfolioStore((s) => s.resetVersion);
+  const debugPhysics = usePortfolioStore((s) => s.debugPhysics);
+  const debugMode = usePortfolioStore((s) => s.debugMode);
+  const enterSensorZone = usePortfolioStore((s) => s.enterSensorZone);
+  const exitSensorZone = usePortfolioStore((s) => s.exitSensorZone);
+
+  const debug = debugPhysics || debugMode;
   const { gl } = useThree();
   const impulseCount = useRef(0);
   const orbPositions = useRef<Record<string, string>>({});
@@ -372,12 +360,12 @@ export default function PhysicsWorld({
             args={sensor.half}
             onIntersectionEnter={({ other }) => {
               if (other.rigidBodyObject?.name === "visitor-avatar") {
-                onZoneEnter?.(sensor.zoneId);
+                enterSensorZone(sensor.zoneId);
               }
             }}
             onIntersectionExit={({ other }) => {
               if (other.rigidBodyObject?.name === "visitor-avatar") {
-                onZoneExit?.(sensor.zoneId);
+                exitSensorZone(sensor.zoneId);
               }
             }}
           />
@@ -398,11 +386,7 @@ export default function PhysicsWorld({
       {/* Smooth kinematic compass dais north of the plaza */}
       <KinematicCompassPlatform />
 
-      <AvatarController
-        mode={mode}
-        resetVersion={resetVersion}
-        virtualInputRef={virtualInputRef}
-      />
+      <AvatarController />
     </Physics>
   );
 }
