@@ -27,7 +27,7 @@ test("models are lazy, local, reusable and ready with no browser errors", async 
   );
   await expect(page.locator("canvas")).toHaveAttribute("data-video-texture", "ready");
   await expect(page.locator("canvas")).toHaveAttribute("data-audio-ready", "true");
-  expect(requests.filter((url) => url.endsWith(".glb"))).toHaveLength(4);
+  expect(requests.filter((url) => url.endsWith(".glb"))).toHaveLength(6);
   expect(requests.some((url) => url.includes("/draco/"))).toBe(true);
   expect(requests.some((url) => url.includes("gstatic.com"))).toBe(false);
   expect(requests.some((url) => /DebugTools|leva/i.test(url))).toBe(false);
@@ -46,7 +46,7 @@ test("models are lazy, local, reusable and ready with no browser errors", async 
   await page.getByRole("button", { name: "Volver al inicio" }).click();
   await page.getByRole("button", { name: "Explorar portafolio" }).click();
   await expect(page.locator("[data-asset][data-state=ready]")).toHaveCount(4);
-  expect(requests.filter((url) => url.endsWith(".glb"))).toHaveLength(4);
+  expect(requests.filter((url) => url.endsWith(".glb"))).toHaveLength(6);
   expect(errors).toEqual([]);
 });
 
@@ -66,9 +66,11 @@ test("a failed model keeps the other assets and navigation usable and can be ret
   );
   await expect(page.locator("[data-asset][data-state=ready]")).toHaveCount(3);
   await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Secciones" }).click();
   await expect(
     page.getByRole("link", { name: "Ver mapa", exact: true }),
   ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("alert")).toHaveCount(0);
   fail = false;
   await page.getByRole("button", { name: "Reintentar carga" }).click();
