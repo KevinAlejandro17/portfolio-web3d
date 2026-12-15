@@ -1,3 +1,4 @@
+import { changeSceneSetting } from "./scene-controls";
 import { test, expect } from "@playwright/test";
 
 test("desktop, mobile and landscape reading screens and camera modes remain operable", async ({
@@ -32,14 +33,14 @@ test("desktop, mobile and landscape reading screens and camera modes remain oper
       "data-avatar-position",
       /,/,
     );
-    await page.getByLabel("Modo de cámara").selectOption("orbit");
+    await changeSceneSetting(page, "Modo de cámara", "orbit");
     await expect(page.locator("canvas")).toHaveAttribute(
       "data-camera-mode",
       "orbit",
     );
     await page.waitForTimeout(200);
     await page.screenshot({ path: `work/sprint-3-${name}-orbit.png` });
-    await page.getByLabel("Modo de cámara").selectOption("third-person");
+    await changeSceneSetting(page, "Modo de cámara", "third-person");
     await expect(page.locator("canvas")).toHaveAttribute(
       "data-camera-mode",
       "third-person",
@@ -85,7 +86,7 @@ test("lighting presets load local HDRIs without external CDNs and render dayligh
   await page.waitForTimeout(250);
   await page.screenshot({ path: "work/scene-desktop.png" });
 
-  await page.getByLabel("Ambiente de luz").selectOption("evening");
+  await changeSceneSetting(page, "Ambiente de luz", "evening");
   await expect(container).toHaveAttribute("data-lighting-preset", "evening");
   await expect
     .poll(() =>
@@ -104,14 +105,14 @@ test("lighting presets load local HDRIs without external CDNs and render dayligh
   await page.waitForTimeout(1650);
   await page.screenshot({ path: "work/scene-evening-focus.png" });
 
-  await page.getByLabel("Ambiente de luz").selectOption("daylight");
+  await changeSceneSetting(page, "Ambiente de luz", "daylight");
   await expect(container).toHaveAttribute("data-lighting-preset", "daylight");
   await tour.getByRole("button", { name: /Salir del recorrido/ }).click();
-  await page.getByLabel("Calidad gráfica").selectOption("low");
+  await changeSceneSetting(page, "Calidad gráfica", "low");
   await expect(container).toHaveAttribute("data-quality", "low");
   await page.waitForTimeout(1200);
   await page.screenshot({ path: "work/scene-low-quality.png" });
-  await page.getByLabel("Calidad gráfica").selectOption("high");
+  await changeSceneSetting(page, "Calidad gráfica", "high");
   await expect(container).toHaveAttribute("data-quality", "high");
 
   expect([...new Set(requests.map((url) => new URL(url).origin))]).toEqual([

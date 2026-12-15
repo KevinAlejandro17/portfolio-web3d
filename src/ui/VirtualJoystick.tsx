@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { stickVector } from "../scene/flight";
 import { usePortfolioStore } from "../scene/store";
 
-const MAX_RADIUS = 30;
-const DEADZONE = 0.12;
-
 export default function VirtualJoystick() {
+  const resetVersion = usePortfolioStore((s) => s.resetVersion);
+  const liftPointer = useRef<number | null>(null);
   const virtualInput = usePortfolioStore((s) => s.virtualInput);
   const padRef = useRef<HTMLDivElement>(null);
   const pointerIdRef = useRef<number | null>(null);
@@ -12,13 +12,22 @@ export default function VirtualJoystick() {
   const [sprinting, setSprinting] = useState(false);
 
   useEffect(() => {
+    function cancel() {
+      pointerIdRef.current = liftPointer.current = null;
+      setKnob({ x: 0, y: 0 });
+      setSprinting(false);
+      virtualInput.moveX = virtualInput.moveZ = 0;
+      virtualInput.sprint = virtualInput.jumpQueued = virtualInput.liftHeld = false;
+    }
+    cancel();
+    window.addEventListener("blur", cancel);
+    document.addEventListener("visibilitychange", cancel);
     return () => {
-      virtualInput.moveX = 0;
-      virtualInput.moveZ = 0;
-      virtualInput.sprint = false;
-      virtualInput.jumpQueued = false;
+      window.removeEventListener("blur", cancel);
+      document.removeEventListener("visibilitychange", cancel);
+      cancel();
     };
-  }, [virtualInput]);
+  }, [virtualInput, resetVersion]);
 
   const updateStick = (clientX: number, clientY: number) => {
     const pad = padRef.current;
@@ -26,24 +35,14 @@ export default function VirtualJoystick() {
     const rect = pad.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    let dx = clientX - cx;
-    let dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > MAX_RADIUS) {
-      dx = (dx / dist) * MAX_RADIUS;
-      dy = (dy / dist) * MAX_RADIUS;
-    }
-    setKnob({ x: dx, y: dy });
-    const nx = dx / MAX_RADIUS;
-    const ny = dy / MAX_RADIUS;
-    const mag = Math.hypot(nx, ny);
-    if (mag < DEADZONE) {
-      virtualInput.moveX = 0;
-      virtualInput.moveZ = 0;
-    } else {
-      virtualInput.moveX = nx;
-      virtualInput.moveZ = ny;
-    }
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    const radius = rect.width * 0.32;
+    const scale = radius / Math.max(radius, Math.hypot(dx, dy));
+    setKnob({ x: dx * scale, y: dy * scale });
+    const input = stickVector(dx, dy, radius);
+    virtualInput.moveX = input.x;
+    virtualInput.moveZ = input.z;
   };
 
   const resetStick = () => {
@@ -54,15 +53,14 @@ export default function VirtualJoystick() {
   };
 
   const toggleSprint = () => {
-    setSprinting((prev) => {
-      const next = !prev;
-      virtualInput.sprint = next;
-      return next;
-    });
+    virtualInput.sprint = !virtualInput.sprint;
+    setSprinting(virtualInput.sprint);
   };
 
-  const triggerJump = () => {
-    virtualInput.jumpQueued = true;
+  const releaseLift = (event: React.PointerEvent) => {
+    if (liftPointer.current !== event.pointerId) return;
+    liftPointer.current = null;
+    virtualInput.liftHeld = false;
   };
 
   return (
@@ -76,9 +74,10 @@ export default function VirtualJoystick() {
         ref={padRef}
         className="virtual-joystick"
         data-virtual-joystick="true"
-        aria-label="Palanca de desplazamiento"
+        aria-label="Palanca de vuelo. Arriba y abajo para avanzar y retroceder. Izquierda y derecha para girar."
         onPointerDown={(event) => {
           event.stopPropagation();
+          if (pointerIdRef.current !== null) return;
           pointerIdRef.current = event.pointerId;
           try {
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -92,6 +91,9 @@ export default function VirtualJoystick() {
           updateStick(event.clientX, event.clientY);
         }}
         onPointerUp={(event) => {
+          if (pointerIdRef.current === event.pointerId) resetStick();
+        }}
+        onLostPointerCapture={(event) => {
           if (pointerIdRef.current === event.pointerId) resetStick();
         }}
         onPointerCancel={(event) => {
@@ -114,20 +116,26 @@ export default function VirtualJoystick() {
           aria-pressed={sprinting}
           onClick={toggleSprint}
         >
-          Correr
+          Acelerar
         </button>
         <button
           type="button"
           className="virtual-action-btn is-jump"
           onPointerDown={(event) => {
             event.stopPropagation();
-            triggerJump();
+            if (liftPointer.current !== null) return;
+            liftPointer.current = event.pointerId;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            virtualInput.liftHeld = virtualInput.jumpQueued = true;
           }}
+          onPointerUp={releaseLift}
+          onPointerCancel={releaseLift}
+          onLostPointerCapture={releaseLift}
           onClick={(event) => {
-            if (event.detail === 0) triggerJump();
+            if (event.detail === 0) virtualInput.jumpQueued = true;
           }}
         >
-          Saltar
+          Elevar
         </button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { changeSceneSetting } from "./scene-controls";
 import { test, expect, type Page } from "@playwright/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -38,13 +39,13 @@ test("movement stops on key release, focus loss, hidden tab and mode change; fol
   page,
 }) => {
   await ready(page);
-  await page.getByLabel("Modo de cámara").selectOption("third-person");
+  await changeSceneSetting(page, "Modo de cámara", "third-person");
   const canvas = page.locator("canvas");
   await expect(canvas).toHaveAttribute("data-camera-mode", "third-person");
   await expect(canvas).toHaveAttribute("data-camera-position", /,/);
   await expect
     .poll(async () =>
-      Math.abs((await camera(page))[2] - (await position(page))[2] - 5),
+      Math.abs((await camera(page))[2] - (await position(page))[2] - 7),
     )
     .toBeLessThan(0.05);
   await canvas.focus();
@@ -55,8 +56,12 @@ test("movement stops on key release, focus loss, hidden tab and mode change; fol
     .toBeLessThan(start[2] - 0.35);
   await page.keyboard.up("w");
   const released = await position(page);
+  await expect.poll(() => animation(page)).toBe("Idle");
+  const parked = await position(page);
+  // Normal release allows a short coast. Once parked there is no drift.
+  expect(Math.abs(parked[2] - released[2])).toBeLessThan(0.55);
   await page.waitForTimeout(250);
-  expect(Math.abs((await position(page))[2] - released[2])).toBeLessThan(0.12);
+  expect(Math.abs((await position(page))[2] - parked[2])).toBeLessThan(0.02);
   const beforeCamera = await camera(page);
   await page.keyboard.down("s");
   await expect
@@ -69,12 +74,13 @@ test("movement stops on key release, focus loss, hidden tab and mode change; fol
   for (const lose of ["window", "canvas", "hidden"]) {
     await canvas.focus();
     await page.keyboard.down("a");
+    await page.keyboard.down("w");
     await page.waitForTimeout(120);
     if (lose === "window")
       await page.evaluate(() => window.dispatchEvent(new Event("blur")));
     if (lose === "canvas")
       await page
-        .getByRole("link", { name: "Abrir Portafolio espacial", exact: true })
+        .getByRole("link", { name: "Vista en lista", exact: true })
         .focus();
     if (lose === "hidden")
       await page.evaluate(() => {
@@ -88,6 +94,8 @@ test("movement stops on key release, focus loss, hidden tab and mode change; fol
     const stopped = await position(page);
     await page.waitForTimeout(220);
     expect(Math.abs((await position(page))[0] - stopped[0])).toBeLessThan(0.06);
+    expect(Math.abs((await position(page))[2] - stopped[2])).toBeLessThan(0.06);
+    await page.keyboard.up("w");
     await page.keyboard.up("a");
     if (lose === "hidden")
       await page.evaluate(() => {
@@ -96,15 +104,13 @@ test("movement stops on key release, focus loss, hidden tab and mode change; fol
   }
   await canvas.focus();
   await page.keyboard.down("d");
-  await page.getByLabel("Modo de cámara").selectOption("orbit");
+  await changeSceneSetting(page, "Modo de cámara", "orbit");
   await page.keyboard.up("d");
   await expect(canvas).toHaveAttribute("data-camera-mode", "orbit");
-  const stop = await position(page);
-  await page.waitForTimeout(200);
-  expect(Math.abs((await position(page))[0] - stop[0])).toBeLessThan(0.06);
-  await page.getByLabel("Modo de cámara").selectOption("third-person");
+  await expect.poll(() => position(page)).toEqual([0, 1.1, 4.55]);
+  await changeSceneSetting(page, "Modo de cámara", "third-person");
   await page
-    .getByRole("link", { name: "Abrir Portafolio espacial", exact: true })
+    .getByRole("link", { name: "Vista en lista", exact: true })
     .focus();
   const htmlFocus = await position(page);
   await page.keyboard.press("ArrowRight");
@@ -156,6 +162,7 @@ test("stand raycasting highlights and opens the verified project; keyboard alter
     "https://github.com/KevinAlejandro17/portfolio-web3d",
   );
   await page.goto("/#exploracion");
+  await page.getByRole("button", { name: "Secciones" }).click();
   const link = page.getByRole("link", {
     name: "Abrir Portafolio espacial",
     exact: true,
@@ -384,16 +391,16 @@ test("incomplete data is readable and contact boundaries are validated", () => {
   ).toEqual({});
 });
 
-test("keyboard-driven avatar collides with the plaza, changes direction and stays inside the island", async ({
+test("ship clears the central island, changes direction and stays within flight bounds", async ({
   page,
 }) => {
   await ready(page);
-  await page.getByLabel("Modo de cámara").selectOption("third-person");
+  await changeSceneSetting(page, "Modo de cámara", "third-person");
   await page.locator("canvas").focus();
   await page.keyboard.down("w");
   await expect.poll(async () => (await position(page))[2]).toBeLessThan(2.15);
-  await page.waitForTimeout(350);
-  expect((await position(page))[2]).toBeGreaterThan(1.75);
+  await expect.poll(async () => (await position(page))[1]).toBeGreaterThan(3.5);
+  await expect.poll(async () => (await position(page))[2]).toBeLessThan(-2);
   await page.keyboard.up("w");
   const againstPlaza = (await position(page))[2];
   await page.keyboard.down("s");
@@ -402,9 +409,9 @@ test("keyboard-driven avatar collides with the plaza, changes direction and stay
     .toBeGreaterThan(againstPlaza + 0.4);
   await expect
     .poll(async () => (await position(page))[2])
-    .toBeGreaterThan(10.95);
+    .toBeGreaterThan(13.95);
   await page.waitForTimeout(300);
-  expect((await position(page))[2]).toBeLessThan(11.3);
+  expect((await position(page))[2]).toBeLessThan(14.3);
   expect((await position(page))[1]).toBeGreaterThan(0.4);
   await page.keyboard.up("s");
   await page.screenshot({ path: "work/sprint-3-boundary.png" });
@@ -419,7 +426,7 @@ test("third-person jump, sprint, orbital camera rotation and animation transitio
     if (message.type() === "error") errors.push(message.text());
   });
   await ready(page);
-  await page.getByLabel("Modo de cámara").selectOption("third-person");
+  await changeSceneSetting(page, "Modo de cámara", "third-person");
   const canvas = page.locator("canvas");
   await expect(canvas).toHaveAttribute("data-avatar-animation", "Idle");
   await canvas.focus();
@@ -428,16 +435,18 @@ test("third-person jump, sprint, orbital camera rotation and animation transitio
   await page.keyboard.down("w");
   await expect.poll(() => animation(page)).toBe("Walk");
   const walkStart = await position(page);
-  await page.waitForTimeout(300);
+  // Software rendering can take more than 300 ms to publish the next frame.
+  await expect
+    .poll(async () => (await position(page))[2], { intervals: [100] })
+    .toBeLessThan(walkStart[2] - 0.5);
   const walkEnd = await position(page);
-  expect(walkEnd[2]).toBeLessThan(walkStart[2] - 0.5);
 
   // Sprint (Shift)
   await page.keyboard.down("ShiftLeft");
   await expect.poll(() => animation(page)).toBe("Run");
-  await page.waitForTimeout(300);
-  const runEnd = await position(page);
-  expect(runEnd[2]).toBeLessThan(walkEnd[2] - 1.0);
+  await expect
+    .poll(async () => (await position(page))[2], { intervals: [100] })
+    .toBeLessThan(walkEnd[2] - 1.0);
   await page.keyboard.up("ShiftLeft");
   await page.keyboard.up("w");
   await expect.poll(() => animation(page)).toBe("Idle");
@@ -451,7 +460,7 @@ test("third-person jump, sprint, orbital camera rotation and animation transitio
     .toBeGreaterThan(preJumpY + 0.45);
   await page.keyboard.up("Space");
   await expect.poll(() => animation(page)).toBe("Idle");
-  expect((await position(page))[1]).toBeLessThan(preJumpY + 0.12);
+  await expect.poll(async () => (await position(page))[1]).toBeLessThan(preJumpY + 0.12);
 
   // Orbital camera rotation (Q key) + camera-relative forward movement
   const yawBefore = Number(await canvas.getAttribute("data-camera-yaw"));
@@ -474,7 +483,7 @@ test("zone sensor detects arrival at Proyectos in third-person without blocking 
   page,
 }) => {
   await ready(page);
-  await page.getByLabel("Modo de cámara").selectOption("third-person");
+  await changeSceneSetting(page, "Modo de cámara", "third-person");
   const canvas = page.locator("canvas");
   await expect(page.locator(".canvas-container")).toHaveAttribute(
     "data-active-sensor",
@@ -482,61 +491,33 @@ test("zone sensor detects arrival at Proyectos in third-person without blocking 
   );
   await canvas.focus();
 
-  // Walk East to the clear corridor x ~ 3.6 (avoiding plaza planter & Contact pavilion),
-  // walk North past z = -4.0, then step East onto the Proyectos deck sensor (x > 4.8).
-  await page.keyboard.down("d");
-  await expect
-    .poll(async () => (await position(page))[0], {
-      intervals: [100],
-      timeout: 8_000,
-    })
-    .toBeGreaterThan(3.4);
-  await page.keyboard.up("d");
-
+  // Select a bearing, then use forward thrust to approach Proyectos.
+  const course = page.getByRole("button", { name: "Orientar nave hacia Proyectos" });
+  await course.click();
+  await expect(canvas).toBeFocused();
+  await expect(course).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.down("ShiftLeft");
   await page.keyboard.down("w");
-  await expect
-    .poll(async () => (await position(page))[2], {
-      intervals: [100],
-      timeout: 12_000,
-    })
-    .toBeLessThan(-4.0);
-  await page.keyboard.up("w");
-  await page.keyboard.up("ShiftLeft");
-
-  await page.keyboard.down("d");
-  await expect
-    .poll(async () => (await position(page))[0], {
-      intervals: [100],
-      timeout: 8_000,
-    })
-    .toBeGreaterThan(4.8);
-  await page.keyboard.up("d");
-
   await expect(page.locator(".canvas-container")).toHaveAttribute(
     "data-active-sensor",
     "projects",
   );
+  await page.keyboard.up("w");
+  await page.keyboard.up("ShiftLeft");
+  await expect(course).toHaveAttribute("aria-pressed", "false");
   const banner = page.locator('[data-sensor-zone="projects"]');
   await expect(banner).toBeVisible();
   await expect(
     banner.getByRole("link", { name: "Abrir Proyectos" }),
   ).toHaveAttribute("href", "#galeria");
-  await expect(
-    page
-      .getByRole("group", { name: "Recorrido guiado" })
-      .getByRole("heading", { level: 2 }),
-  ).toHaveText("Proyectos");
+  await expect(page.getByRole("group", { name: "Recorrido guiado" })).toBeHidden();
 
-  // Movement stays unblocked inside the sensor, and walking West out of it clears the sensor
-  await page.keyboard.down("a");
-  await expect
-    .poll(async () => (await position(page))[0], {
-      intervals: [100],
-      timeout: 8_000,
-    })
-    .toBeLessThan(3.6);
-  await page.keyboard.up("a");
+  // Back out along the same bearing without swinging the chase camera.
+  const arrivedYaw = Number(await canvas.getAttribute("data-camera-yaw"));
+  await page.keyboard.down("s");
+  await expect.poll(async () => (await position(page))[0]).toBeLessThan(3.6);
+  await page.keyboard.up("s");
+  expect(Number(await canvas.getAttribute("data-camera-yaw"))).toBeCloseTo(arrivedYaw, 1);
   await expect(page.locator(".canvas-container")).toHaveAttribute(
     "data-active-sensor",
     "none",
@@ -562,7 +543,7 @@ test("dynamic plaza spheres respond to impulse and Rapier debug toggles collider
   c.position.set(...INITIAL_CAMERA);
   c.lookAt(...CAMERA_TARGET);
   c.updateMatrixWorld();
-  const cobalt = new Vector3(2.35, 0.43, -0.35).project(c);
+  const cobalt = new Vector3(3.12, 0.43, -0.35).project(c);
   const x = ((cobalt.x + 1) * view.width) / 2;
   const y = ((-cobalt.y + 1) * view.height) / 2;
 
@@ -577,6 +558,8 @@ test("dynamic plaza spheres respond to impulse and Rapier debug toggles collider
     .poll(async () => await canvas.getAttribute("data-plaza-orb-positions"))
     .not.toBe(initialOrbs);
 
+  await page.getByRole("button", { name: "Ajustes" }).click();
+  await page.getByText("Opciones técnicas").click();
   const debugBtn = page.getByRole("button", { name: "Ver colliders" });
   await expect(debugBtn).toHaveAttribute("aria-pressed", "false");
   await debugBtn.click();
@@ -596,7 +579,7 @@ test("mobile third-person virtual joystick and Sprint/Jump buttons drive the ava
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await ready(page);
-  await page.getByLabel("Modo de cámara").selectOption("third-person");
+  await changeSceneSetting(page, "Modo de cámara", "third-person");
   const canvas = page.locator("canvas");
   const joystick = page.locator('[data-virtual-joystick="true"]');
   await expect(joystick).toBeVisible();
@@ -604,8 +587,8 @@ test("mobile third-person virtual joystick and Sprint/Jump buttons drive the ava
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBe(390);
 
-  await page.getByRole("button", { name: "Correr" }).click();
-  await expect(page.getByRole("button", { name: "Correr" })).toHaveAttribute(
+  await page.getByRole("button", { name: "Acelerar" }).click();
+  await expect(page.getByRole("button", { name: "Acelerar" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -624,7 +607,7 @@ test("mobile third-person virtual joystick and Sprint/Jump buttons drive the ava
     .toBeLessThan(start[2] - 0.5);
   await page.mouse.up();
 
-  await page.getByRole("button", { name: "Saltar" }).click();
+  await page.getByRole("button", { name: "Elevar" }).click();
   await expect.poll(() => animation(page)).toBe("Jump");
   await expect
     .poll(async () => (await position(page))[1])
@@ -728,13 +711,13 @@ test("audio mute toggle, video texture and lazy ?debug=1 mode (Leva, useHelper, 
   await expect(page.locator("[data-debug-overlay]")).toHaveCount(0);
   expect(normalRequests.some((url) => /DebugTools|leva/i.test(url))).toBe(false);
 
+  await page.getByRole("button", { name: "Ajustes" }).click();
   const audioBtn = page.getByRole("button", { name: "Sonido", exact: true });
   await expect(audioBtn).toHaveAttribute("aria-pressed", "false");
   await audioBtn.click();
-  const muteBtn = page.getByRole("button", { name: "Silenciar", exact: true });
-  await expect(muteBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(audioBtn).toHaveAttribute("aria-pressed", "true");
   await expect(container).toHaveAttribute("data-audio-muted", "false");
-  await muteBtn.click();
+  await audioBtn.click();
   await expect(
     page.getByRole("button", { name: "Sonido", exact: true }),
   ).toHaveAttribute("aria-pressed", "false");
@@ -813,6 +796,7 @@ test("quality selector switches Alta/Baja (DPR, shadows, shader uniforms) with z
 
     const container = hiDpiPage.locator(".canvas-container");
     const canvas = hiDpiPage.locator("canvas");
+    await hiDpiPage.getByRole("button", { name: "Ajustes" }).click();
     const qualitySelect = hiDpiPage.getByLabel("Calidad gráfica");
 
     await expect(qualitySelect).toHaveValue("high");
@@ -854,6 +838,7 @@ test("quality selector switches Alta/Baja (DPR, shadows, shader uniforms) with z
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await ready(page);
+  await page.getByRole("button", { name: "Ajustes" }).click();
   const mobileQuality = page.getByLabel("Calidad gráfica");
   await expect(mobileQuality).toBeVisible();
   const box = (await mobileQuality.boundingBox())!;
@@ -900,6 +885,9 @@ test("progressive WebGPU detection and failure fallback resolve cleanly to WebGL
     ...new Set(normalRequests.map((url) => new URL(url).origin)),
   ]).toEqual(["http://127.0.0.1:4173"]);
   expect(normalErrors).toEqual([]);
+
+  // Release the first canvas before rendering the independent fallback cases.
+  await page.close();
 
   // 2. Opt-in ?renderer=webgpu in headless Chromium without adapter falls back cleanly to WebGL 2
   const optInRequests: string[] = [];
@@ -992,4 +980,18 @@ test("progressive WebGPU detection and failure fallback resolve cleanly to WebGL
   } finally {
     await failCtx.close();
   }
+});
+
+test("guided ship docks at all four islands and returns to the launch pad", async ({ page }) => {
+  await ready(page);
+  const launch = await position(page);
+  await page.locator(".tour-start:not(.pilot-toggle)").click();
+  for (const [i, zone] of ZONES.entries()) {
+    if (i) await page.getByRole("button", { name: "Parada siguiente" }).click();
+    await expect.poll(() => position(page)).toEqual([
+      zone.position[0], 1.05, Number((zone.position[2] + 2.65).toFixed(3)),
+    ]);
+  }
+  await page.locator(".tour-close").click();
+  await expect.poll(() => position(page)).toEqual(launch);
 });

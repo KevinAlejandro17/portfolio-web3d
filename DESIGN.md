@@ -208,7 +208,8 @@ Componentes táctiles, sobrios y con áreas interactivas mínimas de `44px` para
 - **Style:** En portada, barra superior de ancho completo en fondo `--ink` (`#193b36`) con firma en serif cursiva (`26px`), selector segmentado de modo (`Mundo 3D` / `Vista en lista`) y fila inferior de enlaces separados por borde `#6c8479`. En vistas interiores, cabecera `.site-header` (`min-height: 96px`) con borde inferior `--line` y enlaces con estado activo `aria-current="page"` sobre fondo `--surface-tint`.
 
 ### Spatial HUD & World Labels
-- **Description:** Superposición flotante sobre el lienzo 3D compuesta por `.scene-legend`, `.tour-card` y `.world-label`. Usa vidrio cálido (`--glass`), borde blanco translúcido (`--glass-edge`) y puntos indicadores coloreados según la variable `--zone` de cada parada.
+- **Navegación 3D.** Los marcadores `.world-label` identifican cada parada con su número y color. «Secciones» reúne las cuatro zonas, el mapa y los enlaces directos a proyectos. «Vista en lista» permanece accesible junto a ese menú, incluso si falla WebGL.
+- **Controles.** «Iniciar recorrido» es la acción principal. «Ajustes» agrupa cámara, luz, calidad, sonido, ayuda y opciones técnicas. El botón para restablecer la vista queda a su lado. Los paneles `.scene-panel` y la tarjeta `.tour-card` usan vidrio cálido (`--glass-strong`) y borde translúcido (`--glass-edge`).
 
 ## Do's and Don'ts
 

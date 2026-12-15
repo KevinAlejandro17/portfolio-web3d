@@ -6,8 +6,7 @@ export default function SpatialMap() {
   return (
     <>
       <p>
-        La plaza central orienta el recorrido. Puedes entrar directamente a
-        cualquier zona; el orden es una sugerencia.
+        La nave parte de la isla central. Desde este mapa puedes entrar directamente a cualquiera de las cuatro islas.
       </p>
       <nav className="spatial-map" aria-label="Zonas del mapa">
         {ZONES.map((zone, i) => (
@@ -22,8 +21,8 @@ export default function SpatialMap() {
             <span>{directions[i]}</span>
           </a>
         ))}
-        <p className="map-plaza">Plaza central · punto de referencia</p>
-        <p className="map-entry">Entrada desde el sur</p>
+        <p className="map-plaza">Isla central · Kevin Abadia</p>
+        <p className="map-entry">Plataforma de despegue al sur</p>
       </nav>
       <details className="spatial-data">
         <summary>Datos espaciales del blockout</summary>

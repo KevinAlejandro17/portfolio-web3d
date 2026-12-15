@@ -89,7 +89,7 @@ test("unsupported WebGL offers an operable HTML portfolio", async ({
   await expect(page.locator("#contacto")).toContainText("GitHub");
 });
 
-test("world labels navigate; help and map links do not move the camera", async ({
+test("world labels navigate and camera help keeps the view still", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -98,6 +98,9 @@ test("world labels navigate; help and map links do not move the camera", async (
   const about = page.locator("[data-zone=about]");
   await expect(about).toBeVisible();
   const initial = await about.getAttribute("style");
+  const settings = page.getByRole("button", { name: "Ajustes" });
+  await settings.focus();
+  await page.keyboard.press("Enter");
   const summary = page.getByText("Controles de la cámara", { exact: true });
   await summary.focus();
   await page.keyboard.press("Enter");
@@ -109,11 +112,48 @@ test("world labels navigate; help and map links do not move the camera", async (
   await expect(about).toHaveAttribute("style", initial!);
   await page.keyboard.press("Enter");
   await expect(page.locator(".camera-help")).not.toHaveAttribute("open", "");
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeFocused();
+  await expect(summary).toBeHidden();
   await about.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#sobre-mi$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   expect(errors).toEqual([]);
+});
+
+test("scene panels group secondary actions and stay operable on small screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#exploracion");
+  await expect(page.locator(".world-labels.is-ready")).toBeVisible();
+  const sections = page.getByRole("button", { name: "Secciones" });
+  const settings = page.getByRole("button", { name: "Ajustes" });
+  const map = page.getByRole("link", { name: "Ver mapa" });
+  const camera = page.getByLabel("Modo de cámara");
+  await expect(map).toBeHidden();
+  await expect(camera).toBeHidden();
+  await expect(page.getByRole("link", { name: "Vista en lista" })).toBeVisible();
+  await sections.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  const links = page.locator("#scene-sections ol a");
+  await expect(links).toHaveCount(ZONES.length);
+  await expect(links.first()).toBeFocused();
+  await expect(map).toBeVisible();
+  await settings.click();
+  await expect(map).toBeHidden();
+  await expect(camera).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ver colliders" })).toBeHidden();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByText("Opciones técnicas").click();
+  await expect(page.getByRole("button", { name: "Ver colliders" })).toBeVisible();
+  await page.mouse.click(8, 100);
+  await expect(camera).toBeHidden();
+  await sections.click();
+  await map.click();
+  await expect(page).toHaveURL(/#mapa$/);
 });
 
 test("lost WebGL context retains list navigation and can be remounted", async ({
@@ -177,6 +217,7 @@ test("guided tour flies between stops, exits with Escape and enters a zone", asy
   const overview = await about.getAttribute("style");
   await page.getByRole("button", { name: /Iniciar recorrido/ }).click();
   const tour = page.getByRole("group", { name: "Recorrido guiado" });
+  await expect(tour.getByRole("link", { name: "Entrar a Sobre mí" })).toBeFocused();
   await expect(tour.getByRole("heading", { level: 2 })).toHaveText("Sobre mí");
   await expect(about).toHaveClass(/is-active/);
   await expect(page.getByRole("status")).toContainText("Parada 01 de 4");
@@ -191,6 +232,9 @@ test("guided tour flies between stops, exits with Escape and enters a zone", asy
   await expect(tour.getByRole("heading")).toHaveCount(0);
   await expect.poll(() => about.getAttribute("style")).toBe(overview);
   await page.getByRole("button", { name: /Iniciar recorrido/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(tour.getByRole("button", { name: /Iniciar recorrido/ })).toBeFocused();
+  await page.keyboard.press("Enter");
   await tour.getByRole("button", { name: "Ir a la parada 02: Proyectos" }).click();
   await tour.getByRole("link", { name: "Entrar a Proyectos" }).click();
   await expect(page).toHaveURL(/#galeria$/);
